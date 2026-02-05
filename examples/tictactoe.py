@@ -1,8 +1,6 @@
 from dataclasses import dataclass
 from typing import Iterable, Hashable, Tuple, List, Optional
-from alpha_beta import iterative_deepening, negamax_alpha_beta
-
-from alpha_beta import iterative_deepening
+from treesearch import iterative_deepening, negamax_alpha_beta
 
 # ---------- Game model ----------
 

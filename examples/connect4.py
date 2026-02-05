@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Iterable, Tuple, Hashable, List, Optional, Dict, Any
 
-from alpha_beta import iterative_deepening
+from treesearch import iterative_deepening
 
 # ======== Game model ========
 

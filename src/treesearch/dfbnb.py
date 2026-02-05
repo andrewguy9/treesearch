@@ -1,0 +1,38 @@
+from typing import Any, Callable, List, Optional, Tuple
+
+INF = float("inf")
+
+def dfbnb(
+    start_state, is_goal, legal_moves, apply_move,
+    *, move_cost, heuristic, time_budget_s: Optional[float]=None,
+    on_improvement: Optional[Callable[[Tuple[float, List[Any], List[Any]]], None]] = None
+) -> Tuple[str, Optional[Tuple[float, List[Any], List[Any]]]]:
+    import time
+    start_time = time.time()
+    best_cost = INF
+    best = None
+    path=[start_state]; moves: List[Any]=[]
+
+    def dfs(state, g):
+        nonlocal best_cost, best
+        if time_budget_s is not None and (time.time()-start_time)>time_budget_s:
+            raise TimeoutError
+        f = g + heuristic(state)
+        if f >= best_cost:  # branch-and-bound prune
+            return
+        if is_goal(state):
+            best_cost = g; best = (g, list(path), list(moves))
+            if on_improvement: on_improvement(best)
+            return
+        # (Optional) add move ordering that reduces f first for stronger pruning
+        for mv in legal_moves(state):
+            child = apply_move(state, mv)
+            path.append(child); moves.append(mv)
+            dfs(child, g + move_cost(state, mv))
+            path.pop(); moves.pop()
+
+    try:
+        dfs(start_state, 0.0)
+        return ("OK" if best is not None else "NOSOLUTION", best)
+    except TimeoutError:
+        return ("TIME", best)

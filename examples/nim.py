@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from alpha_beta import iterative_deepening, negamax_alpha_beta
+from treesearch import iterative_deepening, negamax_alpha_beta
 
 @dataclass(frozen=True)
 class Nim:
