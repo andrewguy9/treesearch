@@ -26,6 +26,7 @@ def negamax_alpha_beta(
     key: Optional[Callable[[Any, int], Hashable]] = None,
     order_moves: Optional[Callable[[Any, Iterable[Any], int], Iterable[Any]]] = None,
     transposition: Optional[Dict[Hashable, TTEntry]] = None,
+    stats: Optional[Dict[str, Any]] = None,
 ) -> Tuple[Score, Optional[Any]]:
     """
     Generic negamax with alpha-beta pruning.
@@ -39,6 +40,9 @@ def negamax_alpha_beta(
     - `transposition` (optional) pass a dict to enable a transposition table.
     Returns (best_score, best_move). At leaf/terminal, best_move is None.
     """
+    if stats is not None:
+        stats["nodes"] = stats.get("nodes", 0) + 1
+
     # Transposition table probe
     if transposition is not None and key is not None:
         k = key(state, side_to_move)
@@ -46,12 +50,16 @@ def negamax_alpha_beta(
         if entry is not None and entry.depth >= depth:
             # TT cutoff when safe
             if entry.flag == "EXACT":
+                if stats is not None:
+                    stats["tt_hits"] = stats.get("tt_hits", 0) + 1
                 return entry.value, entry.best_move
             elif entry.flag == "LOWERBOUND":
                 alpha = max(alpha, entry.value)
             elif entry.flag == "UPPERBOUND":
                 beta = min(beta, entry.value)
             if alpha >= beta:
+                if stats is not None:
+                    stats["tt_hits"] = stats.get("tt_hits", 0) + 1
                 return entry.value, entry.best_move
 
     # Terminal or depth limit
@@ -82,6 +90,7 @@ def negamax_alpha_beta(
             key=key,
             order_moves=order_moves,
             transposition=transposition,
+            stats=stats,
         )
         value = -value
 
@@ -90,6 +99,8 @@ def negamax_alpha_beta(
             best_move = mv
         alpha = max(alpha, value)
         if alpha >= beta:  # cut-off
+            if stats is not None:
+                stats["cutoffs"] = stats.get("cutoffs", 0) + 1
             break
 
     # Save to TT
@@ -116,8 +127,12 @@ def iterative_deepening(
     key=None,
     order_moves=None,
     time_budget_s: float | None = None,
+    on_depth: Optional[Callable[[Dict[str, Any]], None]] = None,
+    stats: Optional[Dict[str, Any]] = None,
 ):
     import time
+    if stats is None:
+        stats = {}
     start = time.time()
     tt = {}
     best = None
@@ -132,7 +147,15 @@ def iterative_deepening(
             key=key,
             order_moves=order_moves,
             transposition=tt,
+            stats=stats,
         )
+        stats["depth"] = d
+        stats["score"] = best[0]
+        stats["best_move"] = best[1]
+        stats["elapsed"] = time.time() - start
+        stats["tt_size"] = len(tt)
+        if on_depth is not None:
+            on_depth(stats)
         if time_budget_s is not None and (time.time() - start) > time_budget_s:
             break
 
@@ -147,5 +170,6 @@ def iterative_deepening(
             key=key,
             order_moves=order_moves,
             transposition=tt,
+            stats=stats,
         )
     return best

@@ -161,7 +161,7 @@ def order_moves_c4(s: C4, moves: Iterable[int], side: int) -> Iterable[int]:
 
 # ======== Convenience wrappers & simulation ========
 
-def best_move_c4(state: C4, side_to_move: int, *, max_depth: int = 10, time_budget_s: float | None = 1.0) -> int:
+def best_move_c4(state: C4, side_to_move: int, *, max_depth: int = 10, time_budget_s: float | None = 1.0, on_depth=None, stats=None) -> int:
     score, mv = iterative_deepening(
         state, max_depth=max_depth, side_to_move=side_to_move,
         legal_moves=legal_moves_c4,
@@ -171,6 +171,8 @@ def best_move_c4(state: C4, side_to_move: int, *, max_depth: int = 10, time_budg
         key=key_c4,
         order_moves=order_moves_c4,
         time_budget_s=time_budget_s,
+        on_depth=on_depth,
+        stats=stats,
     )
     if mv is None:
         if is_terminal_c4(state):
@@ -269,7 +271,24 @@ def render_trace(trace: Dict[str, Any]) -> None:
 
     print("Final:", "X wins" if winner==1 else "O wins" if winner==-1 else "Draw")
 
-CPU_MOVE_TIME = 15.0 #0.6
+CPU_MOVE_TIME = 5.0
+
+def _print_stats(stats):
+    import sys
+    score = stats.get("score", 0)
+    sign = "+" if score >= 0 else ""
+    line = (
+        f"  depth={stats.get('depth', 0)}"
+        f"  score={sign}{score:.0f}"
+        f"  move={stats.get('best_move', '?')}"
+        f"  nodes={stats.get('nodes', 0)}"
+        f"  tt={stats.get('tt_hits', 0)}"
+        f"  cutoffs={stats.get('cutoffs', 0)}"
+        f"  {stats.get('elapsed', 0):.1f}s"
+    )
+    sys.stdout.write("\r" + line)
+    sys.stdout.flush()
+
 def play_human_vs_ai():
     """
     Console demo: you are O, AI is X (starts).
@@ -279,7 +298,9 @@ def play_human_vs_ai():
     print(s.pretty(), "\n")
     while not is_terminal_c4(s):
         if side == 1:
-            mv = best_move_c4(s, side, time_budget_s=CPU_MOVE_TIME, max_depth=12)
+            mv = best_move_c4(s, side, time_budget_s=CPU_MOVE_TIME, max_depth=12,
+                              on_depth=_print_stats)
+            print()  # newline to preserve final stats line
             print(f"AI (X) drops in col {mv}")
         else:
             legal = [c for c in range(W) if len(s.cols[c]) < H]
