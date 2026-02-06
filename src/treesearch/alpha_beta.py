@@ -93,10 +93,20 @@ def negamax_alpha_beta(
 
         best_value, best_move = _NEG_INF, None
         a0 = alpha
-        for mv in moves:
+        for i, mv in enumerate(moves):
             child = apply_move(state, mv, side_to_move)
-            value, _ = _search(child, depth - 1, -beta, -alpha, -side_to_move)
-            value = -value
+            if i == 0:
+                # First move: full window search
+                value, _ = _search(child, depth - 1, -beta, -alpha, -side_to_move)
+                value = -value
+            else:
+                # Zero-window probe
+                value, _ = _search(child, depth - 1, -alpha - 1, -alpha, -side_to_move)
+                value = -value
+                if alpha < value < beta:
+                    # Probe failed high — re-search with full window
+                    value, _ = _search(child, depth - 1, -beta, -value, -side_to_move)
+                    value = -value
             if value > best_value:
                 best_value, best_move = value, mv
             alpha = max(alpha, value)
