@@ -40,79 +40,65 @@ def negamax_alpha_beta(
     - `transposition` (optional) pass a dict to enable a transposition table.
     Returns (best_score, best_move). At leaf/terminal, best_move is None.
     """
-    if stats is not None:
+    # Default stats to unused dict to eliminate per-node None checks
+    if stats is None:
+        stats = {}
+    # Single bool for TT guard instead of two-part `is not None` checks
+    use_tt = transposition is not None and key is not None
+    # Default order_moves to identity so inner loop calls unconditionally
+    if order_moves is None:
+        order_moves = lambda s, m, side: m
+
+    def _search(state, depth, alpha, beta, side_to_move):
         stats["nodes"] = stats.get("nodes", 0) + 1
 
-    # Transposition table probe
-    if transposition is not None and key is not None:
-        k = key(state, side_to_move)
-        entry = transposition.get(k)
-        if entry is not None and entry.depth >= depth:
-            # TT cutoff when safe
-            if entry.flag == "EXACT":
-                if stats is not None:
+        if use_tt:
+            k = key(state, side_to_move)
+            entry = transposition.get(k)
+            if entry is not None and entry.depth >= depth:
+                if entry.flag == "EXACT":
                     stats["tt_hits"] = stats.get("tt_hits", 0) + 1
-                return entry.value, entry.best_move
-            elif entry.flag == "LOWERBOUND":
-                alpha = max(alpha, entry.value)
-            elif entry.flag == "UPPERBOUND":
-                beta = min(beta, entry.value)
-            if alpha >= beta:
-                if stats is not None:
+                    return entry.value, entry.best_move
+                elif entry.flag == "LOWERBOUND":
+                    alpha = max(alpha, entry.value)
+                elif entry.flag == "UPPERBOUND":
+                    beta = min(beta, entry.value)
+                if alpha >= beta:
                     stats["tt_hits"] = stats.get("tt_hits", 0) + 1
-                return entry.value, entry.best_move
+                    return entry.value, entry.best_move
 
-    # Terminal or depth limit
-    if depth == 0 or is_terminal(state):
-        return evaluate(state, side_to_move), None
+        if depth == 0 or is_terminal(state):
+            return evaluate(state, side_to_move), None
 
-    best_value: Score = float("-inf")
-    best_move: Any = None
-
-    moves = list(legal_moves(state, side_to_move))
-    if not moves:  # no legal moves (treat as terminal)
-        return evaluate(state, side_to_move), None
-
-    if order_moves:
+        moves = list(legal_moves(state, side_to_move))
+        if not moves:
+            return evaluate(state, side_to_move), None
         moves = list(order_moves(state, moves, side_to_move))
 
-    a0 = alpha  # remember the original alpha for TT flag determination
-
-    for mv in moves:
-        child = apply_move(state, mv, side_to_move)
-        # Flip perspective with -negamax(...)
-        value, _ = negamax_alpha_beta(
-            child, depth - 1, -beta, -alpha, -side_to_move,
-            legal_moves=legal_moves,
-            apply_move=apply_move,
-            is_terminal=is_terminal,
-            evaluate=evaluate,
-            key=key,
-            order_moves=order_moves,
-            transposition=transposition,
-            stats=stats,
-        )
-        value = -value
-
-        if value > best_value:
-            best_value = value
-            best_move = mv
-        alpha = max(alpha, value)
-        if alpha >= beta:  # cut-off
-            if stats is not None:
+        best_value, best_move = float("-inf"), None
+        a0 = alpha
+        for mv in moves:
+            child = apply_move(state, mv, side_to_move)
+            value, _ = _search(child, depth - 1, -beta, -alpha, -side_to_move)
+            value = -value
+            if value > best_value:
+                best_value, best_move = value, mv
+            alpha = max(alpha, value)
+            if alpha >= beta:
                 stats["cutoffs"] = stats.get("cutoffs", 0) + 1
-            break
+                break
 
-    # Save to TT
-    if transposition is not None and key is not None:
-        flag = "EXACT"
-        if best_value <= a0:
-            flag = "UPPERBOUND"
-        elif best_value >= beta:
-            flag = "LOWERBOUND"
-        transposition[key(state, side_to_move)] = TTEntry(depth, best_value, flag, best_move)
+        if use_tt:
+            flag = "EXACT"
+            if best_value <= a0:
+                flag = "UPPERBOUND"
+            elif best_value >= beta:
+                flag = "LOWERBOUND"
+            transposition[key(state, side_to_move)] = TTEntry(depth, best_value, flag, best_move)
 
-    return best_value, best_move
+        return best_value, best_move
+
+    return _search(state, depth, alpha, beta, side_to_move)
 
 
 def iterative_deepening(
