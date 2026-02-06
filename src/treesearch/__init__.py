@@ -12,7 +12,7 @@ Algorithms
 
 __version__ = "0.1.0"
 
-from treesearch.alpha_beta import negamax_alpha_beta, iterative_deepening, TTEntry
+from treesearch.alpha_beta import negamax_alpha_beta, iterative_deepening, TTEntry, SearchStats
 from treesearch.astar import astar
 from treesearch.ida_star import ida_star
 from treesearch.dfbnb import dfbnb
@@ -21,6 +21,7 @@ __all__ = [
     "negamax_alpha_beta",
     "iterative_deepening",
     "TTEntry",
+    "SearchStats",
     "astar",
     "ida_star",
     "dfbnb",

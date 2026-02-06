@@ -2,6 +2,24 @@ from __future__ import annotations
 from typing import Callable, Iterable, Hashable, Optional, Tuple, Any, Dict, List
 
 Score = float
+_NEG_INF = float("-inf")
+_POS_INF = float("inf")
+
+
+class SearchStats:
+    """Lightweight slotted counters for the hot path."""
+    __slots__ = ("nodes", "tt_hits", "cutoffs")
+    def __init__(self):
+        self.nodes = 0
+        self.tt_hits = 0
+        self.cutoffs = 0
+
+    def to_dict(self, d: dict) -> None:
+        """Merge counters into a user-facing dict."""
+        d["nodes"] = self.nodes
+        d["tt_hits"] = self.tt_hits
+        d["cutoffs"] = self.cutoffs
+
 
 class TTEntry:
     __slots__ = ("depth", "value", "flag", "best_move")
@@ -40,31 +58,29 @@ def negamax_alpha_beta(
     - `transposition` (optional) pass a dict to enable a transposition table.
     Returns (best_score, best_move). At leaf/terminal, best_move is None.
     """
-    # Default stats to unused dict to eliminate per-node None checks
-    if stats is None:
-        stats = {}
-    # Single bool for TT guard instead of two-part `is not None` checks
     use_tt = transposition is not None and key is not None
-    # Default order_moves to identity so inner loop calls unconditionally
     if order_moves is None:
         order_moves = lambda s, m, side: m
 
+    # Use slotted stats object on the hot path; bridge to caller dict after.
+    st = stats if isinstance(stats, SearchStats) else SearchStats()
+
     def _search(state, depth, alpha, beta, side_to_move):
-        stats["nodes"] = stats.get("nodes", 0) + 1
+        st.nodes += 1
 
         if use_tt:
             k = key(state, side_to_move)
             entry = transposition.get(k)
             if entry is not None and entry.depth >= depth:
                 if entry.flag == "EXACT":
-                    stats["tt_hits"] = stats.get("tt_hits", 0) + 1
+                    st.tt_hits += 1
                     return entry.value, entry.best_move
                 elif entry.flag == "LOWERBOUND":
                     alpha = max(alpha, entry.value)
                 elif entry.flag == "UPPERBOUND":
                     beta = min(beta, entry.value)
                 if alpha >= beta:
-                    stats["tt_hits"] = stats.get("tt_hits", 0) + 1
+                    st.tt_hits += 1
                     return entry.value, entry.best_move
 
         if depth == 0 or is_terminal(state):
@@ -75,7 +91,7 @@ def negamax_alpha_beta(
             return evaluate(state, side_to_move), None
         moves = list(order_moves(state, moves, side_to_move))
 
-        best_value, best_move = float("-inf"), None
+        best_value, best_move = _NEG_INF, None
         a0 = alpha
         for mv in moves:
             child = apply_move(state, mv, side_to_move)
@@ -85,7 +101,7 @@ def negamax_alpha_beta(
                 best_value, best_move = value, mv
             alpha = max(alpha, value)
             if alpha >= beta:
-                stats["cutoffs"] = stats.get("cutoffs", 0) + 1
+                st.cutoffs += 1
                 break
 
         if use_tt:
@@ -98,7 +114,13 @@ def negamax_alpha_beta(
 
         return best_value, best_move
 
-    return _search(state, depth, alpha, beta, side_to_move)
+    result = _search(state, depth, alpha, beta, side_to_move)
+
+    # Sync counters back to caller's dict (skip if caller passed SearchStats directly)
+    if stats is not None and not isinstance(stats, SearchStats):
+        st.to_dict(stats)
+
+    return result
 
 
 def iterative_deepening(
@@ -122,10 +144,12 @@ def iterative_deepening(
     start = time.time()
     tt = {}
     best = None
+    # Use a single SearchStats across all depths so counters accumulate
+    st = SearchStats()
 
     for d in range(1, max_depth + 1):
         best = negamax_alpha_beta(
-            state, d, float("-inf"), float("inf"), side_to_move,
+            state, d, _NEG_INF, _POS_INF, side_to_move,
             legal_moves=legal_moves,
             apply_move=apply_move,
             is_terminal=is_terminal,
@@ -133,8 +157,9 @@ def iterative_deepening(
             key=key,
             order_moves=order_moves,
             transposition=tt,
-            stats=stats,
+            stats=st,
         )
+        st.to_dict(stats)
         stats["depth"] = d
         stats["score"] = best[0]
         stats["best_move"] = best[1]
@@ -148,7 +173,7 @@ def iterative_deepening(
     if best is None:
         # Extremely tight budget edge case: at least do depth=1 once.
         best = negamax_alpha_beta(
-            state, 1, float("-inf"), float("inf"), side_to_move,
+            state, 1, _NEG_INF, _POS_INF, side_to_move,
             legal_moves=legal_moves,
             apply_move=apply_move,
             is_terminal=is_terminal,
@@ -156,6 +181,7 @@ def iterative_deepening(
             key=key,
             order_moves=order_moves,
             transposition=tt,
-            stats=stats,
+            stats=st,
         )
+        st.to_dict(stats)
     return best
