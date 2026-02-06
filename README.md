@@ -2,6 +2,21 @@
 
 Generic tree-search algorithms for games and optimization problems.
 
+## Features
+
+- **Callback-driven** — Every algorithm is parameterized by plain functions you
+  supply (`legal_moves`, `apply_move`, `evaluate`, `heuristic`, …). There are
+  no base classes to inherit from or protocols to satisfy.
+- **Bring your own state** — States and moves can be any Python object:
+  dataclasses, named tuples, ints, strings — whatever fits your problem.
+  The library never inspects or mutates them.
+- **Intermediate results** — The anytime algorithms (`iterative_deepening`,
+  `ida_star`, `dfbnb`) support time budgets and return the best result found so
+  far when time runs out. `ida_star` and `dfbnb` also accept an
+  `on_improvement` callback that is invoked each time a better solution is
+  discovered, so you can stream progress in real time.
+- **No dependencies** — Pure Python, standard-library only.
+
 ## Algorithms
 
 | Function | Description |
