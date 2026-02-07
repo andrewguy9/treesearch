@@ -63,25 +63,6 @@ class TestBug1AstarStaleEntry:
         )
 
 
-# ---------------------------------------------------------------------------
-# Bug #3: Mutable List inside frozen dataclass
-# ---------------------------------------------------------------------------
-
-class TestBug3MutableListInFrozenDataclass:
-
-    def test_frozen_purse_coins_not_mutatable(self):
-        """A frozen dataclass with tuple coins cannot be mutated."""
-        from coins import Purse
-        p = Purse(coins=(1, 5, 10))
-
-        # Tuple has no append method — raises AttributeError
-        with pytest.raises(AttributeError):
-            p.coins.append(25)
-
-        # Frozen dataclass prevents field reassignment
-        with pytest.raises(AttributeError):
-            p.coins = (1, 5, 10, 25)
-
 
 # ---------------------------------------------------------------------------
 # Bug #4: Dead fallback code in iterative_deepening

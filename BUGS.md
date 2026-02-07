@@ -8,21 +8,15 @@ After `heappop`, there is no check for `g > g_score[k]`. A state can be
 expanded multiple times when its g-score was improved after an earlier push.
 Add `if g > g_score.get(k, float("inf")): continue` after the pop.
 
-## 2. `coins.py` misuses negamax for a single-agent problem
+## 2. ~~`coins.py` misuses negamax for a single-agent problem~~ FIXED
 
-**File:** `examples/coins.py`
+Replaced `coins.py` with the correct A\* implementation (formerly `coins2.py`)
+and removed the old negamax-based version.
 
-Negamax alternates min/max at each ply, so on even plies it actively works
-against finding a good solution. The `side_to_move` multiplication in
-`evaluate` partially masks this but the pruning logic is still adversarial.
-`coins2.py` (A\*) is the correct approach for this problem.
+## 3. ~~Mutable `List` inside frozen dataclass~~ FIXED
 
-## 3. Mutable `List` inside frozen dataclass
-
-**File:** `examples/coins.py:11-12`
-
-`Purse.coins` is a `List[int]`. `frozen=True` only prevents reassignment of
-the attribute, not mutation of the list. Should be `Tuple[int, ...]`.
+Was in old `coins.py` Purse dataclass. The old coins.py has been replaced
+with an A\* implementation that doesn't use a Purse dataclass.
 
 ## 4. Dead fallback code in `iterative_deepening`
 
@@ -62,16 +56,14 @@ behavior. Should be enums or module-level constants.
 All game logic executes at module top level, not inside
 `if __name__ == "__main__"`. Importing the module triggers search and output.
 
-## 9. Unused `import os` in `coins.py`
+## 9. ~~Unused `import os` in `coins.py`~~ FIXED
 
-**File:** `examples/coins.py:2`
+Eliminated when coins.py was replaced with the A\* implementation.
 
-## 10. Debug leftover in `connect4.py`
+## 10. ~~Debug leftover in `connect4.py`~~ FIXED
 
-**File:** `examples/connect4.py:272`
-
-`CPU_MOVE_TIME = 15.0 #0.6` — the commented-out value suggests 15 seconds is a
-debug setting that was not reverted.
+`CPU_MOVE_TIME` was removed when connect4.py was refactored to use argparse
+with a `--time` flag.
 
 ## 11. Inconsistent API defaults
 

@@ -110,8 +110,7 @@ See the [`examples/`](examples/) directory for complete working examples:
 - **`nim.py`** — Nim solved with negamax + iterative deepening
 - **`tictactoe.py`** — Tic-tac-toe with heuristic evaluation
 - **`connect4.py`** — Connect 4 AI vs AI or human vs AI
-- **`coins.py`** — Coin change via adversarial search (iterative deepening)
-- **`coins2.py`** — Coin change via A\* search
+- **`coins.py`** — Coin change via A\* search (fewest coins)
 
 ## License
 
