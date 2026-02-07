@@ -69,21 +69,18 @@ class TestBug1AstarStaleEntry:
 
 class TestBug3MutableListInFrozenDataclass:
 
-    @pytest.mark.xfail(reason="Bug #3: Purse.coins is a mutable List inside frozen=True dataclass")
     def test_frozen_purse_coins_not_mutatable(self):
-        """A frozen dataclass should not allow mutation of its fields."""
+        """A frozen dataclass with tuple coins cannot be mutated."""
         from coins import Purse
-        p = Purse(coins=[1, 5, 10])
-        original_sum = sum(p.coins)
+        p = Purse(coins=(1, 5, 10))
 
-        # This should raise, but doesn't because List is mutable
+        # Tuple has no append method — raises AttributeError
         with pytest.raises(AttributeError):
             p.coins.append(25)
 
-        # If we get here, the mutation succeeded (bug)
-        assert sum(p.coins) == original_sum, (
-            f"Purse.coins was mutated: {p.coins}, sum changed from {original_sum} to {sum(p.coins)}"
-        )
+        # Frozen dataclass prevents field reassignment
+        with pytest.raises(AttributeError):
+            p.coins = (1, 5, 10, 25)
 
 
 # ---------------------------------------------------------------------------

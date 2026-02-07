@@ -1,7 +1,6 @@
 from dataclasses import dataclass
-import os
 import sys
-from typing import Any, Iterable, List
+from typing import Any, Iterable, Tuple
 
 from treesearch import iterative_deepening
 
@@ -9,13 +8,13 @@ COINS = [1,5,10,25]
 
 @dataclass(frozen=True)
 class Purse:
-    coins: List[int]
+    coins: Tuple[int, ...]
 
     def pretty(self):
         return f"{sorted(self.coins)} = {sum(self.coins)}"
     
 def start_coins() -> Purse:
-    return Purse(coins=[])
+    return Purse(coins=())
 
 # Adapters for generic engine
 
@@ -61,7 +60,7 @@ def legal_moves_coins(goal: int):
     return _legal_moves
 
 def apply_move_coins(state: Purse, move: int, _: Any):
-    new_coins = state.coins + [move]
+    new_coins = state.coins + (move,)
     return Purse(coins=new_coins)
 
 def key_purse(state: Purse, _: Any):
