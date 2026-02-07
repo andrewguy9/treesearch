@@ -36,6 +36,9 @@ def astar(
         f, g, _, state = heapq.heappop(openh)
         k = key(state)
 
+        if g > g_score.get(k, float("inf")):
+            continue  # stale entry — g-score was improved after this push
+
         if is_goal(state):
             # Reconstruct path
             states, moves = [state], []

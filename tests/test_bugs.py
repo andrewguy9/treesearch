@@ -23,7 +23,6 @@ from treesearch.alpha_beta import TTEntry
 
 class TestBug1AstarStaleEntry:
 
-    @pytest.mark.xfail(reason="Bug #1: A* lacks stale-entry skip after heappop — wastes expansions")
     def test_astar_does_not_expand_stale_entries(self):
         """A node whose g-score was improved should not have legal_moves
         called from the stale heap entry.  Without the skip, node B gets
