@@ -1,6 +1,11 @@
 from typing import Callable, Iterable, Hashable, Any, Optional, Tuple, List, Dict
 import heapq
 
+# Status constants (shared with ida_star and dfbnb)
+OK = "OK"
+NOSOLUTION = "NOSOLUTION"
+LIMIT = "LIMIT"
+
 def astar(
     start_state: Any,
     is_goal: Callable[[Any], bool],
@@ -11,13 +16,22 @@ def astar(
     heuristic: Callable[[Any], float] = lambda s: 0.0,
     key: Optional[Callable[[Any], Hashable]] = None,
     max_expansions: Optional[int] = None,
-) -> Tuple[float, List[Any], List[Any]]:
+) -> Tuple[str, Optional[Tuple[float, List[Any], List[Any]]]]:
     """
-    Returns (total_cost, states, moves) from start to a goal using A*.
-    - key(state) -> Hashable used for the closed set (defaults to state itself).
-    - heuristic must be admissible (never overestimates remaining cost).
-    - move_cost must be non-negative.
-    Raises ValueError if no solution or expansion limit is exceeded.
+    A* graph search.
+
+    Returns ``(status, result)`` where:
+
+    - ``status`` is one of ``OK``, ``NOSOLUTION``, or ``LIMIT``.
+    - ``result`` is ``(total_cost, states, moves)`` when ``status == OK``,
+      otherwise ``None``.
+
+    Parameters:
+
+    - *key(state)* → Hashable used for the closed set (defaults to state itself).
+    - *heuristic* must be admissible (never overestimates remaining cost).
+    - *move_cost* must be non-negative.
+    - *max_expansions* caps the number of node expansions.
     """
     if key is None:
         key = lambda s: s
@@ -49,11 +63,11 @@ def astar(
                 moves.append(mv)
                 cur = pk
             states.reverse(); moves.reverse()
-            return g_score[k], states, moves
+            return (OK, (g_score[k], states, moves))
 
         expanded += 1
         if max_expansions is not None and expanded > max_expansions:
-            raise ValueError("A* exceeded expansion limit")
+            return (LIMIT, None)
 
         for mv in legal_moves(state):
             child = apply_move(state, mv)
@@ -65,4 +79,4 @@ def astar(
                 counter += 1
                 heapq.heappush(openh, (ng + heuristic(child), ng, counter, child))
 
-    raise ValueError("No solution")
+    return (NOSOLUTION, None)

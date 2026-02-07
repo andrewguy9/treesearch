@@ -27,10 +27,13 @@ def solve_change_astar(goal: int, coins: Tuple[int, ...] = COINS):
     heuristic = lambda amt: float(ceil((goal - amt) / maxc)) if amt < goal else 0.0
     key       = lambda amt: amt      # amounts are small & unique
 
-    total_cost, states, moves = astar(
+    status, result = astar(
         start, is_goal, legal, apply,
         move_cost=move_cost, heuristic=heuristic, key=key
     )
+    if status != "OK":
+        raise ValueError(f"No solution: {status}")
+    total_cost, states, moves = result
 
     # Summarize solution (counts per coin in original order)
     cnt = Counter(moves)

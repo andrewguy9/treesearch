@@ -2,6 +2,10 @@
 
 import heapq
 
+# Status constants (shared with astar, ida_star, dfbnb)
+OK = "OK"
+NOSOLUTION = "NOSOLUTION"
+
 
 def dijkstra(start_state, is_goal, legal_moves, apply_move, *,
                    move_cost=lambda s, m: 1.0, key=None):
@@ -9,8 +13,8 @@ def dijkstra(start_state, is_goal, legal_moves, apply_move, *,
     Uniform-cost search with no heuristic.
 
     Same interface as ``astar`` minus *heuristic* and *max_expansions*.
-    Returns ``(total_cost, states, moves)``.
-    Raises ``ValueError`` if no solution exists.
+    Returns ``(status, result)`` where result is ``(total_cost, states, moves)``
+    when ``status == OK``, otherwise ``None``.
     """
     if key is None:
         key = lambda s: s
@@ -42,7 +46,7 @@ def dijkstra(start_state, is_goal, legal_moves, apply_move, *,
                 cur = pk
             states.reverse()
             moves.reverse()
-            return g_score[k], states, moves
+            return (OK, (g_score[k], states, moves))
 
         for mv in legal_moves(state):
             child = apply_move(state, mv)
@@ -54,4 +58,4 @@ def dijkstra(start_state, is_goal, legal_moves, apply_move, *,
                 counter += 1
                 heapq.heappush(heap, (ng, counter, child))
 
-    raise ValueError("No solution")
+    return (NOSOLUTION, None)

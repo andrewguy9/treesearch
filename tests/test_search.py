@@ -2,7 +2,7 @@
 
 import pytest
 from math import ceil
-from treesearch import astar, ida_star, dfbnb, dijkstra, OK, TIME, NOSOLUTION
+from treesearch import astar, ida_star, dfbnb, dijkstra, OK, TIME, NOSOLUTION, LIMIT
 
 
 # ---------------------------------------------------------------------------
@@ -89,14 +89,18 @@ class TestAstarOracle:
         heuristic = lambda amt: _coin_heuristic(amt, goal)
         is_goal = lambda amt: amt == goal
 
-        astar_cost, _, astar_moves = astar(
+        a_status, a_result = astar(
             0, is_goal, legal, _coin_apply,
             heuristic=heuristic, key=lambda amt: amt,
         )
-        dijkstra_cost, _, dijkstra_moves = dijkstra(
+        d_status, d_result = dijkstra(
             0, is_goal, legal, _coin_apply,
             key=lambda amt: amt,
         )
+        assert a_status == OK
+        assert d_status == OK
+        astar_cost, _, astar_moves = a_result
+        dijkstra_cost, _, dijkstra_moves = d_result
         assert astar_cost == dijkstra_cost
         assert len(astar_moves) == len(dijkstra_moves)
 
@@ -117,54 +121,62 @@ class TestAstarOracle:
         for start, goal in cases:
             is_goal = lambda s, g=goal: s == g
 
-            astar_cost, _, _ = astar(
+            a_status, a_result = astar(
                 start, is_goal, legal_moves, apply_move,
                 heuristic=manhattan(goal),
             )
-            dijkstra_cost, _, _ = dijkstra(
+            d_status, d_result = dijkstra(
                 start, is_goal, legal_moves, apply_move,
             )
-            assert astar_cost == dijkstra_cost, f"{start}->{goal}"
+            assert a_status == OK
+            assert d_status == OK
+            assert a_result[0] == d_result[0], f"{start}->{goal}"
 
 
 class TestAstarKnownSolutions:
 
     def test_coin_change_63(self):
         goal = 63
-        cost, _, _ = astar(
+        status, result = astar(
             0, lambda amt: amt == goal,
             lambda amt: _coin_legal(amt, goal), _coin_apply,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
             key=lambda amt: amt,
         )
-        assert cost == 6
+        assert status == OK
+        assert result[0] == 6
 
     def test_coin_change_30(self):
         goal = 30
-        cost, _, _ = astar(
+        status, result = astar(
             0, lambda amt: amt == goal,
             lambda amt: _coin_legal(amt, goal), _coin_apply,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
             key=lambda amt: amt,
         )
-        assert cost == 2
+        assert status == OK
+        assert result[0] == 2
 
     def test_trivial_goal_zero_cost(self):
-        cost, states, moves = astar(
+        status, result = astar(
             42, lambda s: s == 42,
             lambda s: [], lambda s, m: s,
         )
+        assert status == OK
+        cost, states, moves = result
         assert cost == 0
         assert states == [42]
         assert moves == []
 
     def test_single_step(self):
-        cost, states, moves = astar(
+        status, result = astar(
             0, lambda s: s == 5,
             lambda s: [5] if s == 0 else [],
             lambda s, m: m,
             move_cost=lambda s, m: 3.0,
         )
+        assert status == OK
+        cost, states, moves = result
         assert cost == 3.0
         assert states == [0, 5]
         assert moves == [5]
@@ -177,17 +189,19 @@ class TestAstarHeuristic:
         legal = lambda amt: _coin_legal(amt, goal)
         is_goal = lambda amt: amt == goal
 
-        astar_cost, astar_states, _ = astar(
+        a_status, a_result = astar(
             0, is_goal, legal, _coin_apply,
             heuristic=lambda s: 0.0,
             key=lambda amt: amt,
         )
-        dijkstra_cost, dijkstra_states, _ = dijkstra(
+        d_status, d_result = dijkstra(
             0, is_goal, legal, _coin_apply,
             key=lambda amt: amt,
         )
-        assert astar_cost == dijkstra_cost
-        assert len(astar_states) == len(dijkstra_states)
+        assert a_status == OK
+        assert d_status == OK
+        assert a_result[0] == d_result[0]
+        assert len(a_result[1]) == len(d_result[1])
 
     def test_heuristic_reduces_expansions(self):
         goal = 99
@@ -222,20 +236,24 @@ class TestAstarHeuristic:
 
 class TestAstarEdgeCases:
 
-    def test_no_solution_raises(self):
-        with pytest.raises(ValueError, match="No solution"):
-            astar(0, lambda s: s == 100, lambda s: [], lambda s, m: s)
+    def test_no_solution(self):
+        status, result = astar(0, lambda s: s == 100, lambda s: [], lambda s, m: s)
+        assert status == NOSOLUTION
+        assert result is None
 
-    def test_max_expansions_raises(self):
-        with pytest.raises(ValueError, match="expansion limit"):
-            astar(0, lambda s: s == 1000, lambda s: [1], lambda s, m: s + m,
-                  max_expansions=5)
+    def test_max_expansions(self):
+        status, result = astar(0, lambda s: s == 1000, lambda s: [1], lambda s, m: s + m,
+              max_expansions=5)
+        assert status == LIMIT
+        assert result is None
 
     def test_start_is_goal(self):
-        cost, states, moves = astar(
+        status, result = astar(
             "done", lambda s: s == "done",
             lambda s: ["a", "b"], lambda s, m: m,
         )
+        assert status == OK
+        cost, states, moves = result
         assert cost == 0
         assert states == ["done"]
         assert moves == []
@@ -243,12 +261,14 @@ class TestAstarEdgeCases:
     def test_path_reconstruction(self):
         """Applying returned moves in sequence reproduces the returned states."""
         goal = 30
-        cost, states, moves = astar(
+        status, result = astar(
             0, lambda amt: amt == goal,
             lambda amt: _coin_legal(amt, goal), _coin_apply,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
             key=lambda amt: amt,
         )
+        assert status == OK
+        cost, states, moves = result
         assert len(states) == len(moves) + 1
         for i, mv in enumerate(moves):
             assert _coin_apply(states[i], mv) == states[i + 1]
@@ -256,13 +276,15 @@ class TestAstarEdgeCases:
     def test_key_deduplication(self):
         """Two distinct state objects with the same key are treated as one node."""
         start = (0, "a")
-        cost, states, moves = astar(
+        status, result = astar(
             start,
             lambda s: s[0] == 2,
             lambda s: [1],
             lambda s, m: (s[0] + m, "x"),
             key=lambda s: s[0],
         )
+        assert status == OK
+        cost, states, moves = result
         assert cost == 2
         assert len(states) == 3
 
@@ -270,21 +292,25 @@ class TestAstarEdgeCases:
 class TestAstarWeighted:
 
     def test_weighted_avoids_expensive_path(self):
-        cost, states, _ = astar(
+        status, result = astar(
             "A", lambda s: s == "D",
             _graph_legal(GRAPH_ABD), _graph_apply,
             move_cost=_graph_cost(GRAPH_ABD),
         )
+        assert status == OK
+        cost, states, _ = result
         assert cost == 2.0
         assert states == ["A", "B", "D"]
 
     def test_weighted_detour(self):
         edges = {0: [(1, 1.0), (3, 2.0)], 1: [(2, 100.0)], 3: [(2, 2.0)], 2: []}
-        cost, states, _ = astar(
+        status, result = astar(
             0, lambda s: s == 2,
             _graph_legal(edges), _graph_apply,
             move_cost=_graph_cost(edges),
         )
+        assert status == OK
+        cost, states, _ = result
         assert cost == 4.0
         assert states == [0, 3, 2]
 
@@ -305,13 +331,14 @@ class TestIdaStarOracle:
             0, is_goal, legal, _coin_apply,
             move_cost=_coin_move_cost, heuristic=heuristic,
         )
-        dijkstra_cost, _, _ = dijkstra(
+        d_status, d_result = dijkstra(
             0, is_goal, legal, _coin_apply,
             key=lambda amt: amt,
         )
         assert status == OK
+        assert d_status == OK
         ida_cost, _, _ = result
-        assert ida_cost == dijkstra_cost
+        assert ida_cost == d_result[0]
 
     def test_grid_matches_dijkstra(self):
         walls = [(1, 1), (1, 2), (1, 3), (3, 3), (3, 4), (3, 5)]
@@ -328,11 +355,12 @@ class TestIdaStarOracle:
                 start, is_goal, legal_moves, apply_move,
                 move_cost=lambda s, m: 1.0, heuristic=manhattan(goal),
             )
-            dijkstra_cost, _, _ = dijkstra(
+            d_status, d_result = dijkstra(
                 start, is_goal, legal_moves, apply_move,
             )
             assert status == OK, f"{start}->{goal}"
-            assert result[0] == dijkstra_cost, f"{start}->{goal}"
+            assert d_status == OK, f"{start}->{goal}"
+            assert result[0] == d_result[0], f"{start}->{goal}"
 
 
 class TestIdaStarKnownSolutions:
@@ -473,12 +501,13 @@ class TestDfbnbOracle:
             0, is_goal, legal, _coin_apply,
             move_cost=_coin_move_cost, heuristic=heuristic,
         )
-        dijkstra_cost, _, _ = dijkstra(
+        d_status, d_result = dijkstra(
             0, is_goal, legal, _coin_apply,
             key=lambda amt: amt,
         )
         assert status == OK
-        assert result[0] == dijkstra_cost
+        assert d_status == OK
+        assert result[0] == d_result[0]
 
     def test_dag_matches_dijkstra(self):
         """DFBnB is a tree search — test on a DAG (no cycles) to avoid infinite recursion."""
@@ -492,13 +521,14 @@ class TestDfbnbOracle:
             move_cost=_graph_cost(dag),
             heuristic=lambda s: 0.0,
         )
-        dijkstra_cost, _, _ = dijkstra(
+        d_status, d_result = dijkstra(
             0, lambda s: s == 3,
             _graph_legal(dag), _graph_apply,
             move_cost=_graph_cost(dag),
         )
         assert status == OK
-        assert result[0] == dijkstra_cost
+        assert d_status == OK
+        assert result[0] == d_result[0]
 
 
 class TestDfbnbKnownSolutions:
@@ -630,42 +660,50 @@ class TestDijkstra:
 
     def test_coin_change_63(self):
         goal = 63
-        cost, _, _ = dijkstra(
+        status, result = dijkstra(
             0, lambda amt: amt == goal,
             lambda amt: _coin_legal(amt, goal), _coin_apply,
             key=lambda amt: amt,
         )
-        assert cost == 6
+        assert status == OK
+        assert result[0] == 6
 
-    def test_no_solution_raises(self):
-        with pytest.raises(ValueError, match="No solution"):
-            dijkstra(0, lambda s: s == 100, lambda s: [], lambda s, m: s)
+    def test_no_solution(self):
+        status, result = dijkstra(0, lambda s: s == 100, lambda s: [], lambda s, m: s)
+        assert status == NOSOLUTION
+        assert result is None
 
     def test_start_is_goal(self):
-        cost, states, moves = dijkstra(
+        status, result = dijkstra(
             42, lambda s: s == 42,
             lambda s: [], lambda s, m: s,
         )
+        assert status == OK
+        cost, states, moves = result
         assert cost == 0
         assert states == [42]
         assert moves == []
 
     def test_weighted(self):
-        cost, states, _ = dijkstra(
+        status, result = dijkstra(
             "A", lambda s: s == "D",
             _graph_legal(GRAPH_ABD), _graph_apply,
             move_cost=_graph_cost(GRAPH_ABD),
         )
+        assert status == OK
+        cost, states, _ = result
         assert cost == 2.0
         assert states == ["A", "B", "D"]
 
     def test_path_reconstruction(self):
         goal = 30
-        cost, states, moves = dijkstra(
+        status, result = dijkstra(
             0, lambda amt: amt == goal,
             lambda amt: _coin_legal(amt, goal), _coin_apply,
             key=lambda amt: amt,
         )
+        assert status == OK
+        cost, states, moves = result
         assert len(states) == len(moves) + 1
         for i, mv in enumerate(moves):
             assert _coin_apply(states[i], mv) == states[i + 1]
@@ -684,11 +722,11 @@ class TestCrossAlgorithm:
         heuristic = lambda amt: _coin_heuristic(amt, goal)
         is_goal = lambda amt: amt == goal
 
-        astar_cost, _, _ = astar(
+        a_status, a_result = astar(
             0, is_goal, legal, _coin_apply,
             heuristic=heuristic, key=lambda amt: amt,
         )
-        dijkstra_cost, _, _ = dijkstra(
+        d_status, d_result = dijkstra(
             0, is_goal, legal, _coin_apply,
             key=lambda amt: amt,
         )
@@ -701,9 +739,11 @@ class TestCrossAlgorithm:
             move_cost=_coin_move_cost, heuristic=heuristic,
         )
 
+        assert a_status == OK
+        assert d_status == OK
         assert ida_status == OK
         assert dfbnb_status == OK
-        assert astar_cost == dijkstra_cost == ida_result[0] == dfbnb_result[0]
+        assert a_result[0] == d_result[0] == ida_result[0] == dfbnb_result[0]
 
 
 # ===========================================================================
@@ -716,22 +756,26 @@ class TestZeroCostMoves:
         """A* handles zero-cost edges correctly."""
         # 0 --0--> 1 --0--> 2 --1--> 3
         edges = {0: [(1, 0.0)], 1: [(2, 0.0)], 2: [(3, 1.0)], 3: []}
-        cost, states, _ = astar(
+        status, result = astar(
             0, lambda s: s == 3,
             _graph_legal(edges), _graph_apply,
             move_cost=_graph_cost(edges),
         )
+        assert status == OK
+        cost, states, _ = result
         assert cost == 1.0
         assert states == [0, 1, 2, 3]
 
     def test_dijkstra_zero_cost_edges(self):
         """Dijkstra handles zero-cost edges correctly."""
         edges = {0: [(1, 0.0)], 1: [(2, 0.0)], 2: [(3, 1.0)], 3: []}
-        cost, states, _ = dijkstra(
+        status, result = dijkstra(
             0, lambda s: s == 3,
             _graph_legal(edges), _graph_apply,
             move_cost=_graph_cost(edges),
         )
+        assert status == OK
+        cost, states, _ = result
         assert cost == 1.0
         assert states == [0, 1, 2, 3]
 
@@ -742,21 +786,25 @@ class TestMultipleGoals:
         """When multiple states satisfy is_goal, A* returns the cheapest."""
         # 0 --1--> 1 (goal), 0 --5--> 2 (goal)
         edges = {0: [(1, 1.0), (2, 5.0)], 1: [], 2: []}
-        cost, states, _ = astar(
+        status, result = astar(
             0, lambda s: s in (1, 2),
             _graph_legal(edges), _graph_apply,
             move_cost=_graph_cost(edges),
         )
+        assert status == OK
+        cost, states, _ = result
         assert cost == 1.0
         assert states[-1] == 1
 
     def test_dijkstra_finds_nearest_goal(self):
         edges = {0: [(1, 1.0), (2, 5.0)], 1: [], 2: []}
-        cost, states, _ = dijkstra(
+        status, result = dijkstra(
             0, lambda s: s in (1, 2),
             _graph_legal(edges), _graph_apply,
             move_cost=_graph_cost(edges),
         )
+        assert status == OK
+        cost, states, _ = result
         assert cost == 1.0
         assert states[-1] == 1
 
@@ -825,11 +873,13 @@ class TestDijkstraStandalone:
 
     def test_key_none_uses_state_identity(self):
         """With key=None (default), states must be hashable; verify works with ints."""
-        cost, states, moves = dijkstra(
+        status, result = dijkstra(
             0, lambda s: s == 3,
             lambda s: [1] if s < 3 else [],
             lambda s, m: s + m,
         )
+        assert status == OK
+        cost, states, moves = result
         assert cost == 3
         assert states == [0, 1, 2, 3]
 
@@ -844,12 +894,13 @@ class TestDijkstraStandalone:
             expansion_count[s] = expansion_count.get(s, 0) + 1
             return _graph_legal(edges)(s)
 
-        cost, _, _ = dijkstra(
+        status, result = dijkstra(
             0, lambda s: s == 3,
             counting_legal, _graph_apply,
             move_cost=_graph_cost(edges),
         )
-        assert cost == 3.0
+        assert status == OK
+        assert result[0] == 3.0
         # Node 2 should be expanded only once (stale entry skipped)
         assert expansion_count.get(2, 0) == 1
 
@@ -857,11 +908,13 @@ class TestDijkstraStandalone:
         """Multiple optimal paths exist; verify cost is correct regardless of which path."""
         # Diamond: 0 --1--> 1 --1--> 3, 0 --1--> 2 --1--> 3
         edges = {0: [(1, 1.0), (2, 1.0)], 1: [(3, 1.0)], 2: [(3, 1.0)], 3: []}
-        cost, states, _ = dijkstra(
+        status, result = dijkstra(
             0, lambda s: s == 3,
             _graph_legal(edges), _graph_apply,
             move_cost=_graph_cost(edges),
         )
+        assert status == OK
+        cost, states, _ = result
         assert cost == 2.0
         assert len(states) == 3  # start + 1 intermediate + goal
         assert states[0] == 0

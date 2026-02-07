@@ -20,7 +20,7 @@ from treesearch.alpha_beta import (
     negamax_alpha_beta, iterative_deepening, iterative_deepening_scored,
     TTEntry, SearchStats, EXACT, LOWERBOUND, UPPERBOUND,
 )
-from treesearch.astar import astar
+from treesearch.astar import astar, LIMIT
 from treesearch.ida_star import ida_star, OK, TIME, NOSOLUTION
 from treesearch.dfbnb import dfbnb
 from treesearch.dijkstra import dijkstra
@@ -38,6 +38,7 @@ __all__ = [
     "OK",
     "TIME",
     "NOSOLUTION",
+    "LIMIT",
     "astar",
     "ida_star",
     "dfbnb",

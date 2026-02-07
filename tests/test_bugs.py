@@ -50,12 +50,14 @@ class TestBug1AstarStaleEntry:
             legal_calls[s] = legal_calls.get(s, 0) + 1
             return [dst for dst, _ in edges[s]]
 
-        cost, _, _ = astar(
+        status, result = astar(
             0, lambda s: s == "goal",
             counting_legal, lambda s, m: m,
             move_cost=lambda s, m: next(c for dst, c in edges[s] if dst == m),
             heuristic=lambda s: 0.0,
         )
+        assert status == "OK"
+        cost, _, _ = result
         assert cost == 3.0  # result is correct despite the bug
         # Bug: legal_moves called twice for B (stale g=3 entry + fresh g=2 entry)
         assert legal_calls.get("B", 0) == 1, (

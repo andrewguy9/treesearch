@@ -66,7 +66,8 @@ with a `--time` flag.
 `ida_star` and `dfbnb` now default `move_cost` to unit cost and `heuristic`
 to zero, matching `astar`.
 
-## 12. Inconsistent error handling across algorithms
+## 12. ~~Inconsistent error handling across algorithms~~ FIXED
 
-`astar` raises `ValueError` on failure; `ida_star`/`dfbnb` return a status
-string. Callers must use different patterns for the same family of algorithms.
+All search algorithms (`astar`, `ida_star`, `dfbnb`, `dijkstra`) now return
+`(status, result)` tuples. `astar` returns `NOSOLUTION` or `LIMIT` instead
+of raising `ValueError`.
