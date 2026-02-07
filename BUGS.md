@@ -61,10 +61,10 @@ Eliminated when coins.py was replaced with the A\* implementation.
 `CPU_MOVE_TIME` was removed when connect4.py was refactored to use argparse
 with a `--time` flag.
 
-## 11. Inconsistent API defaults
+## 11. ~~Inconsistent API defaults~~ FIXED
 
-`astar` provides defaults for `move_cost` and `heuristic`; `ida_star` and
-`dfbnb` require both as mandatory keyword arguments. Should be consistent.
+`ida_star` and `dfbnb` now default `move_cost` to unit cost and `heuristic`
+to zero, matching `astar`.
 
 ## 12. Inconsistent error handling across algorithms
 

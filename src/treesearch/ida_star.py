@@ -17,8 +17,8 @@ def ida_star(
     legal_moves: Callable[[Any], Iterable[Any]],
     apply_move: Callable[[Any, Any], Any],
     *,
-    move_cost: Callable[[Any, Any], float],
-    heuristic: Callable[[Any], float],
+    move_cost: Callable[[Any, Any], float] = lambda s, m: 1.0,
+    heuristic: Callable[[Any], float] = lambda s: 0.0,
     time_budget_s: Optional[float] = None,
     on_improvement: Optional[Callable[[Tuple[float, List[Any], List[Any]]], None]] = None,
 ) -> Tuple[str, Optional[Tuple[float, List[Any], List[Any]]]]:

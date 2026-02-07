@@ -12,7 +12,9 @@ class _BudgetExhausted(Exception):
 
 def dfbnb(
     start_state, is_goal, legal_moves, apply_move,
-    *, move_cost, heuristic, time_budget_s: Optional[float]=None,
+    *, move_cost: Callable[[Any, Any], float] = lambda s, m: 1.0,
+    heuristic: Callable[[Any], float] = lambda s: 0.0,
+    time_budget_s: Optional[float]=None,
     on_improvement: Optional[Callable[[Tuple[float, List[Any], List[Any]]], None]] = None
 ) -> Tuple[str, Optional[Tuple[float, List[Any], List[Any]]]]:
     import time
