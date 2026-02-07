@@ -2,6 +2,9 @@ from typing import Any, Callable, List, Optional, Tuple
 
 INF = float("inf")
 
+class _BudgetExhausted(Exception):
+    """Internal signal — not caught by user code."""
+
 def dfbnb(
     start_state, is_goal, legal_moves, apply_move,
     *, move_cost, heuristic, time_budget_s: Optional[float]=None,
@@ -16,7 +19,7 @@ def dfbnb(
     def dfs(state, g):
         nonlocal best_cost, best
         if time_budget_s is not None and (time.time()-start_time)>time_budget_s:
-            raise TimeoutError
+            raise _BudgetExhausted
         f = g + heuristic(state)
         if f >= best_cost:  # branch-and-bound prune
             return
@@ -34,5 +37,5 @@ def dfbnb(
     try:
         dfs(start_state, 0.0)
         return ("OK" if best is not None else "NOSOLUTION", best)
-    except TimeoutError:
+    except _BudgetExhausted:
         return ("TIME", best)

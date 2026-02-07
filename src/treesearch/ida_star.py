@@ -2,6 +2,9 @@ from typing import Callable, Iterable, Any, Optional, Tuple, List
 import time
 INF = float("inf")
 
+class _BudgetExhausted(Exception):
+    """Internal signal — not caught by user code."""
+
 def ida_star(
     start_state: Any,
     is_goal: Callable[[Any], bool],
@@ -44,7 +47,7 @@ def ida_star(
                 if on_improvement: on_improvement(cand)
             return "FOUND"
         if timed_out():
-            raise TimeoutError
+            raise _BudgetExhausted
 
         min_excess = INF
         for mv in legal_moves(state):
@@ -61,7 +64,7 @@ def ida_star(
     while True:
         try:
             t = dfs(start_state, 0.0, bound)
-        except TimeoutError:
+        except _BudgetExhausted:
             return ("TIME", best)
         if t == "FOUND":
             return ("OK", best)

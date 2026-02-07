@@ -112,7 +112,6 @@ class TestBug4DeadFallbackCode:
 
 class TestBug5BareTimeoutErrorCatch:
 
-    @pytest.mark.xfail(reason="Bug #5: ida_star swallows user TimeoutError from callbacks")
     def test_ida_star_does_not_swallow_user_timeout(self):
         """A TimeoutError raised by a user callback should propagate, not be
         caught as a time-budget timeout."""
@@ -128,7 +127,6 @@ class TestBug5BareTimeoutErrorCatch:
                 heuristic=lambda s: 0.0,
             )
 
-    @pytest.mark.xfail(reason="Bug #5: dfbnb swallows user TimeoutError from callbacks")
     def test_dfbnb_does_not_swallow_user_timeout(self):
         """Same issue in dfbnb."""
         def exploding_legal_moves(s):
