@@ -20,18 +20,36 @@ def astar(
     """
     A* graph search.
 
-    Returns ``(status, result)`` where:
+    Finds a minimum-cost path from *start_state* to a state satisfying
+    *is_goal*, using a best-first strategy guided by ``f = g + h``.
 
-    - ``status`` is one of ``OK``, ``NOSOLUTION``, or ``LIMIT``.
-    - ``result`` is ``(total_cost, states, moves)`` when ``status == OK``,
-      otherwise ``None``.
+    Parameters
+    ----------
+    start_state : Any
+        The initial state.
+    is_goal : (state) -> bool
+        Returns ``True`` for goal states.
+    legal_moves : (state) -> Iterable[move]
+        Yields moves available from *state*.
+    apply_move : (state, move) -> state
+        Returns the successor state.
+    move_cost : (state, move) -> float
+        Edge cost (must be >= 0).  Defaults to 1.0 per move.
+    heuristic : (state) -> float
+        Admissible estimate of remaining cost (never overestimates).
+        Defaults to 0.0 (equivalent to Dijkstra).
+    key : (state) -> Hashable, optional
+        Deduplication key for the closed set.  Defaults to the state
+        itself, which must then be hashable.
+    max_expansions : int, optional
+        Safety cap on the number of node expansions.
 
-    Parameters:
-
-    - *key(state)* → Hashable used for the closed set (defaults to state itself).
-    - *heuristic* must be admissible (never overestimates remaining cost).
-    - *move_cost* must be non-negative.
-    - *max_expansions* caps the number of node expansions.
+    Returns
+    -------
+    (status, result) : tuple
+        *status* is ``OK``, ``NOSOLUTION``, or ``LIMIT``.
+        *result* is ``(total_cost, states, moves)`` when ``status == OK``,
+        otherwise ``None``.
     """
     if key is None:
         key = lambda s: s

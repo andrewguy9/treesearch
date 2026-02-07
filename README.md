@@ -19,13 +19,26 @@ Generic tree-search algorithms for games and optimization problems.
 
 ## Algorithms
 
+### Adversarial (two-player) search
+
 | Function | Description |
 |---|---|
-| `negamax_alpha_beta` | Negamax with alpha-beta pruning and optional transposition table |
-| `iterative_deepening` | Iterative-deepening wrapper with time budgets |
+| `negamax_alpha_beta` | Negamax + alpha-beta pruning + PVS + optional transposition table |
+| `iterative_deepening` | Iterative-deepening wrapper with time budgets and aspiration windows |
+| `iterative_deepening_scored` | Scores every root move; supports softmax sampling for diverse play |
+| `plain_minimax` | Brute-force negamax without pruning (correctness oracle) |
+
+### Shortest-path / optimization search
+
+| Function | Description |
+|---|---|
 | `astar` | A\* graph search with admissible heuristic |
 | `ida_star` | Iterative-deepening A\* (memory-efficient) |
 | `dfbnb` | Depth-first branch-and-bound |
+| `dijkstra` | Uniform-cost search (correctness oracle for A\*) |
+
+All shortest-path algorithms return `(status, result)` where `status` is one of the
+exported constants `OK`, `NOSOLUTION`, `TIME`, or `LIMIT`.
 
 ## Installation
 
@@ -41,76 +54,14 @@ cd treesearch
 pip install -e .
 ```
 
-## Quick start
-
-### Adversarial search (Nim)
-
-```python
-from dataclasses import dataclass
-from treesearch import negamax_alpha_beta
-
-@dataclass(frozen=True)
-class Nim:
-    stones: int
-
-score, best_move = negamax_alpha_beta(
-    Nim(17), depth=20, alpha=float("-inf"), beta=float("inf"), side_to_move=+1,
-    legal_moves=lambda s, _: range(1, min(3, s.stones) + 1),
-    apply_move=lambda s, mv, _: Nim(s.stones - mv),
-    is_terminal=lambda s: s.stones == 0,
-    evaluate=lambda s, side: float("-inf") if s.stones == 0 else 1.0,
-)
-print(f"Take {best_move} stones (score: {score})")
-```
-
-### Shortest-path search (coin change with A\*)
-
-```python
-from math import ceil
-from treesearch import astar
-
-COINS = (1, 5, 10, 25)
-goal = 63
-
-cost, states, moves = astar(
-    0,
-    is_goal=lambda amt: amt == goal,
-    legal_moves=lambda amt: (c for c in COINS if amt + c <= goal),
-    apply_move=lambda amt, mv: amt + mv,
-    move_cost=lambda amt, mv: 1.0,
-    heuristic=lambda amt: ceil((goal - amt) / max(COINS)),
-    key=lambda amt: amt,
-)
-print(f"Minimum coins: {int(cost)}, moves: {moves}")
-```
-
-### IDA\* and DFBnB
-
-`ida_star` and `dfbnb` share the same callback-based interface and return
-`(status, result)` where status is `"OK"`, `"TIME"`, or `"NOSOLUTION"`.
-
-```python
-from treesearch import ida_star, dfbnb
-
-status, result = ida_star(
-    start_state, is_goal, legal_moves, apply_move,
-    move_cost=move_cost, heuristic=heuristic,
-)
-
-status, result = dfbnb(
-    start_state, is_goal, legal_moves, apply_move,
-    move_cost=move_cost, heuristic=heuristic,
-)
-```
-
 ## Examples
 
 See the [`examples/`](examples/) directory for complete working examples:
 
-- **`nim.py`** — Nim solved with negamax + iterative deepening
-- **`tictactoe.py`** — Tic-tac-toe with heuristic evaluation
-- **`connect4.py`** — Connect 4 AI vs AI or human vs AI
-- **`coins.py`** — Coin change via A\* search (fewest coins)
+- **[`nim.py`](examples/nim.py)** — Nim solved with `negamax_alpha_beta` + `iterative_deepening`
+- **[`coins.py`](examples/coins.py)** — Coin change via `astar` (fewest coins)
+- **[`tictactoe.py`](examples/tictactoe.py)** — Tic-tac-toe with heuristic evaluation
+- **[`connect4.py`](examples/connect4.py)** — Connect 4 with `iterative_deepening_scored` and softmax sampling
 
 ## License
 

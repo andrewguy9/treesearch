@@ -1,16 +1,22 @@
 """
 treesearch — generic tree-search algorithms for games and optimization.
 
-Algorithms
-----------
-- plain_minimax : Brute-force negamax (correctness reference, no pruning)
-- negamax_alpha_beta : Negamax with alpha-beta pruning and optional transposition table
-- iterative_deepening : Iterative-deepening wrapper around negamax
-- iterative_deepening_scored : Scores all root moves; supports softmax sampling
-- astar : A* graph search
-- ida_star : Iterative-deepening A*
-- dfbnb : Depth-first branch-and-bound
-- dijkstra : Brute-force uniform-cost search (correctness oracle for A*)
+Adversarial (two-player) search
+-------------------------------
+- ``plain_minimax``              Brute-force negamax (correctness oracle)
+- ``negamax_alpha_beta``         Negamax + alpha-beta + PVS + optional TT
+- ``iterative_deepening``        Iterative-deepening wrapper with time budgets
+- ``iterative_deepening_scored`` Scores all root moves; softmax sampling
+
+Shortest-path / optimization search
+------------------------------------
+- ``astar``      A* graph search
+- ``ida_star``   Iterative-deepening A* (memory-efficient)
+- ``dfbnb``      Depth-first branch-and-bound
+- ``dijkstra``   Uniform-cost search (correctness oracle for A*)
+
+All shortest-path algorithms return ``(status, result)`` where *status* is
+one of the exported constants ``OK``, ``TIME``, ``NOSOLUTION``, or ``LIMIT``.
 """
 
 __version__ = "0.1.0"

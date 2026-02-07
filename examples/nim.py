@@ -1,3 +1,14 @@
+"""Nim — take 1-3 stones; whoever takes the last stone wins.
+
+Demonstrates ``negamax_alpha_beta`` and ``iterative_deepening`` on a
+fully solved combinatorial game (positions with n % 4 == 1 are losing
+for the player to move).
+
+Usage::
+
+    python examples/nim.py
+"""
+
 from dataclasses import dataclass
 from treesearch import iterative_deepening, negamax_alpha_beta
 

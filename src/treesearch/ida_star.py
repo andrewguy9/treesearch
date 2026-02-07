@@ -23,12 +23,39 @@ def ida_star(
     on_improvement: Optional[Callable[[Tuple[float, List[Any], List[Any]]], None]] = None,
 ) -> Tuple[str, Optional[Tuple[float, List[Any], List[Any]]]]:
     """
-    Returns (status, result):
-      - status in {OK, TIME, NOSOLUTION}
-      - result is (total_cost, states, moves) if found
-    Notes:
-      - With admissible h, the first solution found (when bound reaches optimum) is optimal.
-      - You can stop on time and still have an incumbent if any goal was seen.
+    Iterative-deepening A* (IDA*).
+
+    Memory-efficient alternative to ``astar``: uses DFS with an
+    increasing f-cost threshold, so memory is linear in solution depth
+    rather than the size of the open set.
+
+    Parameters
+    ----------
+    start_state, is_goal, legal_moves, apply_move
+        Same as ``astar``.
+    move_cost : (state, move) -> float
+        Edge cost (>= 0).  Defaults to 1.0.
+    heuristic : (state) -> float
+        Admissible estimate of remaining cost.  Defaults to 0.0.
+    time_budget_s : float, optional
+        Wall-clock seconds.  Returns ``(TIME, best)`` when exceeded,
+        where *best* may be ``None`` or the best incumbent found so far.
+    on_improvement : callable, optional
+        ``on_improvement((cost, states, moves))`` is called each time a
+        cheaper solution is discovered.
+
+    Returns
+    -------
+    (status, result) : tuple
+        *status* is ``OK``, ``TIME``, or ``NOSOLUTION``.
+        *result* is ``(total_cost, states, moves)`` when a solution was
+        found (even under ``TIME``), otherwise ``None``.
+
+    Notes
+    -----
+    With an admissible heuristic the first solution found at each
+    threshold is optimal, so the final incumbent is always optimal when
+    ``status == OK``.
     """
     start_time = time.time()
     bound = heuristic(start_state)

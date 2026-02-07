@@ -1,3 +1,15 @@
+"""Tic-tac-toe — human (O) vs AI (X).
+
+Demonstrates ``iterative_deepening`` with a heuristic evaluation
+function, move ordering, and a transposition-table key.  The search
+is deep enough to play perfectly (9 plies max), so every game ends
+in a draw against optimal play.
+
+Usage::
+
+    python examples/tictactoe.py
+"""
+
 from dataclasses import dataclass
 from typing import Iterable, Hashable, Tuple, List, Optional
 from treesearch import iterative_deepening, negamax_alpha_beta

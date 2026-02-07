@@ -1,3 +1,18 @@
+"""Connect 4 — human vs AI or AI vs AI.
+
+Demonstrates ``iterative_deepening`` for deterministic play and
+``iterative_deepening_scored`` with softmax temperature for diverse
+AI-vs-AI games.  Includes move ordering (wins/blocks/center-out),
+a window-of-4 heuristic, and live search stats printed per depth.
+
+Usage::
+
+    python examples/connect4.py cpu cpu              # AI vs AI
+    python examples/connect4.py Alice cpu             # human vs AI
+    python examples/connect4.py cpu cpu --temperature 50  # diverse AI play
+    python examples/connect4.py cpu cpu -d 8 -t 2     # depth 8, 2s budget
+"""
+
 from dataclasses import dataclass
 from typing import Iterable, Tuple, Hashable, List, Optional, Dict, Any
 

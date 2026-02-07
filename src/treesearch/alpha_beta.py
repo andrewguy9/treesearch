@@ -79,16 +79,45 @@ def negamax_alpha_beta(
     stats: Optional[Dict[str, Any]] = None,
 ) -> Tuple[Score, Optional[Any]]:
     """
-    Generic negamax with alpha-beta pruning.
-    - `side_to_move` should be +1 for the maximizing player and -1 for the minimizing player.
-      (Negamax folds min's perspective into a sign flip.)
-    - `evaluate(state, side_to_move)` returns a score from the perspective of `side_to_move`.
-    - `apply_move(state, move, side_to_move)` returns the *new* state after `side_to_move` plays `move`.
-    - `legal_moves(state, side_to_move)` yields legal moves for the current player.
-    - `order_moves` (optional) can reorder moves to improve pruning.
-    - `key` (optional) must produce a hashable position key; include side_to_move if needed.
-    - `transposition` (optional) pass a dict to enable a transposition table.
-    Returns (best_score, best_move). At leaf/terminal, best_move is None.
+    Negamax with alpha-beta pruning, PVS, and optional transposition table.
+
+    Parameters
+    ----------
+    state : Any
+        The current game state.
+    depth : int
+        Maximum search depth (0 returns the static evaluation).
+    alpha, beta : float
+        The search window.  Pass ``(-inf, +inf)`` for a full-width search.
+    side_to_move : int
+        ``+1`` for the maximizing player, ``-1`` for the minimizer.
+        Negamax folds the opponent's perspective into a sign flip.
+    legal_moves : (state, side_to_move) -> Iterable[move]
+        Yields legal moves for the current player.
+    apply_move : (state, move, side_to_move) -> state
+        Returns the new state after *side_to_move* plays *move*.
+    is_terminal : (state) -> bool
+        True if the position is a game-over state.
+    evaluate : (state, side_to_move) -> float
+        Heuristic evaluation **from the perspective of** *side_to_move*.
+    key : (state, side_to_move) -> Hashable, optional
+        Position key for the transposition table.  Must include
+        *side_to_move* if the evaluation is side-dependent.  Required if
+        *transposition* is provided.
+    order_moves : (state, moves, side_to_move) -> Iterable[move], optional
+        Re-orders moves to improve pruning (best-first).
+    transposition : dict, optional
+        Pass an empty ``{}`` to enable the transposition table.  The same
+        dict can be shared across calls (e.g. iterative deepening).
+    stats : dict, optional
+        Populated with ``nodes``, ``tt_hits``, and ``cutoffs`` after the
+        search completes.  You can also pass a ``SearchStats`` instance
+        for lower overhead on the hot path.
+
+    Returns
+    -------
+    (score, best_move) : tuple
+        *best_move* is ``None`` at leaf / terminal nodes.
     """
     use_tt = transposition is not None and key is not None
     if order_moves is None:
@@ -187,30 +216,38 @@ def iterative_deepening(
     stats: Optional[Dict[str, Any]] = None,
 ):
     """
-    Iterative-deepening wrapper around negamax_alpha_beta.
+    Iterative-deepening wrapper around ``negamax_alpha_beta``.
 
-    ``aspiration_delta`` enables aspiration windows.  When set, each depth
-    after the first is searched with a narrow window of ``prev_score ±
-    delta`` instead of ``(-inf, +inf)``.  On a fail-high or fail-low the
-    window is reopened to a full search (at most two retries per depth).
+    Searches from depth 1 up to *max_depth*, sharing a transposition table
+    across iterations so that shallower results accelerate deeper searches.
 
-    **When to use aspiration windows:**
+    Parameters
+    ----------
+    state, side_to_move, legal_moves, apply_move, is_terminal, evaluate,
+    key, order_moves
+        Same as ``negamax_alpha_beta``.
+    max_depth : int
+        Maximum depth to reach (must be >= 1).
+    time_budget_s : float, optional
+        Wall-clock seconds.  The search stops after the first completed
+        depth whose elapsed time exceeds this budget.
+    aspiration_delta : float, optional
+        Enables aspiration windows.  Each depth after the first is searched
+        with a window of ``prev_score ± delta``.  On a fail-high or
+        fail-low the window widens (at most two retries, then full width).
+        Best when scores are stable between depths; leave ``None`` when
+        scores swing widely or the evaluator returns ``±inf`` for
+        non-terminal states.
+    on_depth : callable, optional
+        ``on_depth(stats_dict)`` is called after each completed depth.
+        The dict contains ``depth``, ``score``, ``best_move``, ``nodes``,
+        ``tt_hits``, ``cutoffs``, ``elapsed``, and ``tt_size``.
+    stats : dict, optional
+        Updated in-place with the same keys as the *on_depth* dict.
 
-    - Evaluation scores are *relatively stable* between successive depths
-      (typical of mid- and late-game positions with a well-tuned heuristic).
-    - A transposition table and good move ordering are already in place, so
-      the narrow window can produce fast cutoffs.
-
-    **When NOT to use them (leave ``aspiration_delta=None``):**
-
-    - Scores swing widely between depths (e.g. early game with a coarse
-      heuristic).  Re-searches caused by frequent window failures can make
-      the search *slower* — up to 15 % worse in degenerate cases.
-    - The evaluation function returns extreme values (``±inf``) for
-      non-terminal states, making the window meaningless.
-
-    A reasonable starting delta is 50 for evaluations in the
-    hundreds-of-points range; tune to your evaluation scale.
+    Returns
+    -------
+    (score, best_move) : tuple
     """
     import time
     if max_depth < 1:
@@ -302,17 +339,28 @@ def iterative_deepening_scored(
     Unlike ``iterative_deepening`` (which prunes between root moves via
     alpha-beta), this function calls ``negamax_alpha_beta`` once per root
     move with a full ``(-inf, +inf)`` window, giving exact scores for all
-    legal moves.
+    legal moves.  The shared transposition table means shallower iterations
+    populate the table, making deeper per-move searches fast.
 
-    After the deepest completed iteration:
+    Parameters
+    ----------
+    state, side_to_move, max_depth, legal_moves, apply_move, is_terminal,
+    evaluate, key, order_moves, time_budget_s, on_depth, stats
+        Same as ``iterative_deepening``.  The *on_depth* dict also
+        includes a ``scored_moves`` key with the full ``[(move, score), ...]``
+        list for that depth.
+    temperature : float
+        ``0`` (default) is deterministic — returns the highest-scored move.
+        ``> 0`` applies softmax sampling so higher-scored moves are more
+        likely, with *temperature* controlling diversity.
+    rng : random.Random, optional
+        RNG instance for reproducible softmax sampling.
 
-    - ``temperature == 0``: deterministic — returns the highest-scored move.
-    - ``temperature > 0``: softmax sampling — higher-scored moves are more
-      likely, with ``temperature`` controlling diversity.
-
-    Returns ``(selected_score, selected_move, scored_moves)`` where
-    ``scored_moves`` is the list of ``(move, score)`` from the last
-    completed depth.
+    Returns
+    -------
+    (selected_score, selected_move, scored_moves) : tuple
+        ``scored_moves`` is the ``[(move, score), ...]`` list from the
+        last completed depth.
     """
     import time
     if max_depth < 1:

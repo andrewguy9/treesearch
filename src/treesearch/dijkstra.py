@@ -10,11 +10,27 @@ NOSOLUTION = "NOSOLUTION"
 def dijkstra(start_state, is_goal, legal_moves, apply_move, *,
                    move_cost=lambda s, m: 1.0, key=None):
     """
-    Uniform-cost search with no heuristic.
+    Uniform-cost search (Dijkstra's algorithm).
 
-    Same interface as ``astar`` minus *heuristic* and *max_expansions*.
-    Returns ``(status, result)`` where result is ``(total_cost, states, moves)``
-    when ``status == OK``, otherwise ``None``.
+    Equivalent to ``astar`` with ``heuristic=0``.  Useful as a correctness
+    oracle: the result should always match ``astar`` with any admissible
+    heuristic.
+
+    Parameters
+    ----------
+    start_state, is_goal, legal_moves, apply_move
+        Same as ``astar``.
+    move_cost : (state, move) -> float
+        Edge cost (>= 0).  Defaults to 1.0.
+    key : (state) -> Hashable, optional
+        Deduplication key.  Defaults to the state itself.
+
+    Returns
+    -------
+    (status, result) : tuple
+        *status* is ``OK`` or ``NOSOLUTION``.
+        *result* is ``(total_cost, states, moves)`` when ``status == OK``,
+        otherwise ``None``.
     """
     if key is None:
         key = lambda s: s

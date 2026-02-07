@@ -1,10 +1,20 @@
-# coins.py — Coin change via A* search (fewest coins)
+"""Coin change — find the fewest coins that sum to a target amount.
+
+Demonstrates ``astar`` with an admissible heuristic (ceil of remaining
+amount divided by the largest coin).  States are running totals; moves
+are coin values.
+
+Usage::
+
+    python examples/coins.py 63
+"""
+
 from collections import Counter
 from math import ceil, gcd
 from functools import reduce
 from typing import Tuple
 
-from treesearch import astar
+from treesearch import astar, OK
 
 COINS: Tuple[int, ...] = (1, 5, 10, 25)
 
@@ -31,7 +41,7 @@ def solve_change_astar(goal: int, coins: Tuple[int, ...] = COINS):
         start, is_goal, legal, apply,
         move_cost=move_cost, heuristic=heuristic, key=key
     )
-    if status != "OK":
+    if status != OK:
         raise ValueError(f"No solution: {status}")
     total_cost, states, moves = result
 

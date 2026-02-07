@@ -17,6 +17,40 @@ def dfbnb(
     time_budget_s: Optional[float]=None,
     on_improvement: Optional[Callable[[Tuple[float, List[Any], List[Any]]], None]] = None
 ) -> Tuple[str, Optional[Tuple[float, List[Any], List[Any]]]]:
+    """
+    Depth-first branch-and-bound.
+
+    Explores the search tree depth-first, pruning any branch whose
+    ``f = g + h`` meets or exceeds the best solution found so far.
+    Progressively tightens the bound as better solutions are discovered.
+
+    Parameters
+    ----------
+    start_state, is_goal, legal_moves, apply_move
+        Same as ``astar``.
+    move_cost : (state, move) -> float
+        Edge cost (>= 0).  Defaults to 1.0.
+    heuristic : (state) -> float
+        Admissible estimate of remaining cost.  Defaults to 0.0.
+    time_budget_s : float, optional
+        Wall-clock seconds.  Returns ``(TIME, best)`` when exceeded.
+    on_improvement : callable, optional
+        ``on_improvement((cost, states, moves))`` is called each time a
+        cheaper solution is discovered.
+
+    Returns
+    -------
+    (status, result) : tuple
+        *status* is ``OK``, ``TIME``, or ``NOSOLUTION``.
+        *result* is ``(total_cost, states, moves)`` when a solution was
+        found, otherwise ``None``.
+
+    Notes
+    -----
+    Unlike ``astar``, DFBnB is a **tree search** — it does not maintain a
+    closed set.  On graphs with cycles this means it may loop forever.
+    Use it on DAGs or trees, or ensure *legal_moves* prevents revisiting.
+    """
     import time
     start_time = time.time()
     best_cost = INF
