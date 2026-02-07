@@ -100,11 +100,16 @@ def negamax_alpha_beta(
                 value, _ = _search(child, depth - 1, -beta, -alpha, -side_to_move)
                 value = -value
             else:
-                # Zero-window probe
-                value, _ = _search(child, depth - 1, -alpha - 1, -alpha, -side_to_move)
-                value = -value
-                if alpha < value < beta:
-                    # Probe failed high — re-search with full window
+                # PVS: zero-window probe (skip if alpha is -inf — the
+                # null window degenerates to (inf, inf) in float arithmetic)
+                if alpha > _NEG_INF:
+                    value, _ = _search(child, depth - 1, -alpha - 1, -alpha, -side_to_move)
+                    value = -value
+                    if alpha < value < beta:
+                        # Probe failed high — re-search with full window
+                        value, _ = _search(child, depth - 1, -beta, -alpha, -side_to_move)
+                        value = -value
+                else:
                     value, _ = _search(child, depth - 1, -beta, -alpha, -side_to_move)
                     value = -value
             if value > best_value:

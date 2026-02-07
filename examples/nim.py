@@ -25,25 +25,26 @@ def evaluate_nim(s: Nim, side: int) -> float:
 def key_nim(s: Nim, side: int):
     return (s.stones, side)
 
-# Try it:
-start = Nim(17)
-score, best_move = negamax_alpha_beta(
-    start, depth=20, alpha=float("-inf"), beta=float("inf"), side_to_move=+1,
-    legal_moves=legal_moves_nim,
-    apply_move=apply_move_nim,
-    is_terminal=is_terminal_nim,
-    evaluate=evaluate_nim,
-    key=key_nim,
-)
-print("Best move from 17:", best_move, "score:", score)
+if __name__ == "__main__":
+    # Try it:
+    start = Nim(17)
+    score, best_move = negamax_alpha_beta(
+        start, depth=20, alpha=float("-inf"), beta=float("inf"), side_to_move=+1,
+        legal_moves=legal_moves_nim,
+        apply_move=apply_move_nim,
+        is_terminal=is_terminal_nim,
+        evaluate=evaluate_nim,
+        key=key_nim,
+    )
+    print("Best move from 17:", best_move, "score:", score)
 
-# Or with iterative deepening (reusing a TT and better in complex games):
-score, best_move = iterative_deepening(
-    start, max_depth=20, side_to_move=+1,
-    legal_moves=legal_moves_nim,
-    apply_move=apply_move_nim,
-    is_terminal=is_terminal_nim,
-    evaluate=evaluate_nim,
-    key=key_nim,
-)
-print("ID best move:", best_move, "score:", score)
+    # Or with iterative deepening (reusing a TT and better in complex games):
+    score, best_move = iterative_deepening(
+        start, max_depth=20, side_to_move=+1,
+        legal_moves=legal_moves_nim,
+        apply_move=apply_move_nim,
+        is_terminal=is_terminal_nim,
+        evaluate=evaluate_nim,
+        key=key_nim,
+    )
+    print("ID best move:", best_move, "score:", score)

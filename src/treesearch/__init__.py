@@ -3,6 +3,7 @@ treesearch — generic tree-search algorithms for games and optimization.
 
 Algorithms
 ----------
+- plain_minimax : Brute-force negamax (correctness reference, no pruning)
 - negamax_alpha_beta : Negamax with alpha-beta pruning and optional transposition table
 - iterative_deepening : Iterative-deepening wrapper around negamax
 - astar : A* graph search
@@ -12,12 +13,14 @@ Algorithms
 
 __version__ = "0.1.0"
 
+from treesearch.minimax import plain_minimax
 from treesearch.alpha_beta import negamax_alpha_beta, iterative_deepening, TTEntry, SearchStats
 from treesearch.astar import astar
 from treesearch.ida_star import ida_star
 from treesearch.dfbnb import dfbnb
 
 __all__ = [
+    "plain_minimax",
     "negamax_alpha_beta",
     "iterative_deepening",
     "TTEntry",
