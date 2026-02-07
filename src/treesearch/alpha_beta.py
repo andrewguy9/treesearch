@@ -105,7 +105,7 @@ def negamax_alpha_beta(
                 value = -value
                 if alpha < value < beta:
                     # Probe failed high — re-search with full window
-                    value, _ = _search(child, depth - 1, -beta, -value, -side_to_move)
+                    value, _ = _search(child, depth - 1, -beta, -alpha, -side_to_move)
                     value = -value
             if value > best_value:
                 best_value, best_move = value, mv
