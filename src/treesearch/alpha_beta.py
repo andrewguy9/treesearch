@@ -152,7 +152,7 @@ def negamax_alpha_beta(
                 flag = "UPPERBOUND"
             elif best_value >= beta:
                 flag = "LOWERBOUND"
-            transposition[key(state, side_to_move)] = TTEntry(depth, best_value, flag, best_move)
+            transposition[k] = TTEntry(depth, best_value, flag, best_move)
 
         return best_value, best_move
 

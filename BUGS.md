@@ -33,12 +33,10 @@ runs at least once. This is dead code; `max_depth <= 0` should raise
 If user callbacks raise `TimeoutError` for unrelated reasons, it gets silently
 swallowed. Use a private sentinel exception.
 
-## 6. `negamax_alpha_beta` computes `key()` twice
+## 6. ~~`negamax_alpha_beta` computes `key()` twice~~ FIXED
 
-**File:** `src/treesearch/alpha_beta.py:44,102`
-
-The key is computed once for TT probe and again for TT store. Could save and
-reuse.
+Reuse the `k` variable from the TT probe when storing, instead of calling
+`key(state, side_to_move)` a second time.
 
 ## 7. Magic strings for TT flags and status codes
 
