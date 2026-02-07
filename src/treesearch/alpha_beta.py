@@ -67,21 +67,25 @@ def negamax_alpha_beta(
 
     def _search(state, depth, alpha, beta, side_to_move):
         st.nodes += 1
+        tt_move = None
 
         if use_tt:
             k = key(state, side_to_move)
             entry = transposition.get(k)
-            if entry is not None and entry.depth >= depth:
+            if entry is not None:
                 if entry.flag == "EXACT":
-                    st.tt_hits += 1
-                    return entry.value, entry.best_move
-                elif entry.flag == "LOWERBOUND":
-                    alpha = max(alpha, entry.value)
-                elif entry.flag == "UPPERBOUND":
-                    beta = min(beta, entry.value)
-                if alpha >= beta:
-                    st.tt_hits += 1
-                    return entry.value, entry.best_move
+                    tt_move = entry.best_move
+                if entry.depth >= depth:
+                    if entry.flag == "EXACT":
+                        st.tt_hits += 1
+                        return entry.value, entry.best_move
+                    elif entry.flag == "LOWERBOUND":
+                        alpha = max(alpha, entry.value)
+                    elif entry.flag == "UPPERBOUND":
+                        beta = min(beta, entry.value)
+                    if alpha >= beta:
+                        st.tt_hits += 1
+                        return entry.value, entry.best_move
 
         if depth == 0 or is_terminal(state):
             return evaluate(state, side_to_move), None
@@ -90,6 +94,11 @@ def negamax_alpha_beta(
         if not moves:
             return evaluate(state, side_to_move), None
         moves = list(order_moves(state, moves, side_to_move))
+
+        # Promote TT best move to front for better PVS first-move accuracy
+        if tt_move is not None and tt_move in moves:
+            moves.remove(tt_move)
+            moves.insert(0, tt_move)
 
         best_value, best_move = _NEG_INF, None
         a0 = alpha
