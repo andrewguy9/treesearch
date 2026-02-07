@@ -7,6 +7,11 @@ Score = float
 _NEG_INF = float("-inf")
 _POS_INF = float("inf")
 
+# TT flag constants (avoids silent bugs from typos in bare strings)
+EXACT = "EXACT"
+LOWERBOUND = "LOWERBOUND"
+UPPERBOUND = "UPPERBOUND"
+
 
 class SearchStats:
     """Lightweight slotted counters for the hot path."""
@@ -25,7 +30,7 @@ class SearchStats:
 
 class TTEntry:
     __slots__ = ("depth", "value", "flag", "best_move")
-    # flag in {"EXACT", "LOWERBOUND", "UPPERBOUND"}
+    # flag in {EXACT, LOWERBOUND, UPPERBOUND}
     def __init__(self, depth: int, value: Score, flag: str, best_move: Any):
         self.depth = depth
         self.value = value
@@ -99,12 +104,12 @@ def negamax_alpha_beta(
             k = key(state, side_to_move)
             entry = transposition.get(k)
             if entry is not None and entry.depth >= depth:
-                if entry.flag == "EXACT":
+                if entry.flag == EXACT:
                     st.tt_hits += 1
                     return entry.value, entry.best_move
-                elif entry.flag == "LOWERBOUND":
+                elif entry.flag == LOWERBOUND:
                     alpha = max(alpha, entry.value)
-                elif entry.flag == "UPPERBOUND":
+                elif entry.flag == UPPERBOUND:
                     beta = min(beta, entry.value)
                 if alpha >= beta:
                     st.tt_hits += 1
@@ -147,11 +152,11 @@ def negamax_alpha_beta(
                 break
 
         if use_tt:
-            flag = "EXACT"
+            flag = EXACT
             if best_value <= a0:
-                flag = "UPPERBOUND"
+                flag = UPPERBOUND
             elif best_value >= beta:
-                flag = "LOWERBOUND"
+                flag = LOWERBOUND
             transposition[k] = TTEntry(depth, best_value, flag, best_move)
 
         return best_value, best_move

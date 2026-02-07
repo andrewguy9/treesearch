@@ -99,7 +99,7 @@ class TestBug5BareTimeoutErrorCatch:
         def exploding_legal_moves(s):
             raise TimeoutError("unrelated user error")
 
-        # Should propagate TimeoutError, not return ("TIME", ...)
+        # Should propagate TimeoutError, not return (TIME, ...)
         with pytest.raises(TimeoutError, match="unrelated"):
             ida_star(
                 0, lambda s: s == 10,

@@ -38,14 +38,12 @@ swallowed. Use a private sentinel exception.
 Reuse the `k` variable from the TT probe when storing, instead of calling
 `key(state, side_to_move)` a second time.
 
-## 7. Magic strings for TT flags and status codes
+## 7. ~~Magic strings for TT flags and status codes~~ FIXED
 
-**Files:** `src/treesearch/alpha_beta.py:48-53,97-101`,
-`src/treesearch/ida_star.py`, `src/treesearch/dfbnb.py`
-
-TT flags (`"EXACT"`, `"LOWERBOUND"`, `"UPPERBOUND"`) and status codes (`"OK"`,
-`"TIME"`, `"NOSOLUTION"`) are bare strings. A typo would silently produce wrong
-behavior. Should be enums or module-level constants.
+Replaced bare strings with module-level constants (`EXACT`, `LOWERBOUND`,
+`UPPERBOUND`, `OK`, `TIME`, `NOSOLUTION`). A typo now raises `NameError`
+instead of silently producing wrong behavior. Constants are exported from
+the `treesearch` package.
 
 ## 8. `nim.py` runs at import time
 

@@ -2,7 +2,7 @@
 
 import pytest
 from math import ceil
-from treesearch import astar, ida_star, dfbnb, dijkstra
+from treesearch import astar, ida_star, dfbnb, dijkstra, OK, TIME, NOSOLUTION
 
 
 # ---------------------------------------------------------------------------
@@ -309,7 +309,7 @@ class TestIdaStarOracle:
             0, is_goal, legal, _coin_apply,
             key=lambda amt: amt,
         )
-        assert status == "OK"
+        assert status == OK
         ida_cost, _, _ = result
         assert ida_cost == dijkstra_cost
 
@@ -331,7 +331,7 @@ class TestIdaStarOracle:
             dijkstra_cost, _, _ = dijkstra(
                 start, is_goal, legal_moves, apply_move,
             )
-            assert status == "OK", f"{start}->{goal}"
+            assert status == OK, f"{start}->{goal}"
             assert result[0] == dijkstra_cost, f"{start}->{goal}"
 
 
@@ -345,7 +345,7 @@ class TestIdaStarKnownSolutions:
             move_cost=_coin_move_cost,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == 6
 
     def test_coin_change_30(self):
@@ -356,7 +356,7 @@ class TestIdaStarKnownSolutions:
             move_cost=_coin_move_cost,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == 2
 
     def test_single_step(self):
@@ -367,7 +367,7 @@ class TestIdaStarKnownSolutions:
             move_cost=lambda s, m: 3.0,
             heuristic=lambda s: 0.0,
         )
-        assert status == "OK"
+        assert status == OK
         cost, states, moves = result
         assert cost == 3.0
         assert states == [0, 5]
@@ -384,7 +384,7 @@ class TestIdaStarEdgeCases:
             move_cost=lambda s, m: 1.0,
             heuristic=lambda s: 0.0,
         )
-        assert status == "NOSOLUTION"
+        assert status == NOSOLUTION
         assert result is None
 
     def test_start_is_goal(self):
@@ -395,7 +395,7 @@ class TestIdaStarEdgeCases:
             move_cost=lambda s, m: 1.0,
             heuristic=lambda s: 0.0,
         )
-        assert status == "OK"
+        assert status == OK
         cost, states, moves = result
         assert cost == 0
         assert states == [42]
@@ -412,7 +412,7 @@ class TestIdaStarEdgeCases:
             heuristic=lambda s: 0.0,
             time_budget_s=0.0,  # instant timeout
         )
-        assert status == "TIME"
+        assert status == TIME
 
     def test_path_reconstruction(self):
         goal = 15
@@ -422,7 +422,7 @@ class TestIdaStarEdgeCases:
             move_cost=_coin_move_cost,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
         )
-        assert status == "OK"
+        assert status == OK
         cost, states, moves = result
         assert len(states) == len(moves) + 1
         for i, mv in enumerate(moves):
@@ -438,7 +438,7 @@ class TestIdaStarEdgeCases:
             heuristic=lambda amt: _coin_heuristic(amt, goal),
             on_improvement=lambda r: improvements.append(r),
         )
-        assert status == "OK"
+        assert status == OK
         assert len(improvements) >= 1
         assert improvements[-1][0] == result[0]
 
@@ -452,7 +452,7 @@ class TestIdaStarWeighted:
             move_cost=_graph_cost(GRAPH_ABD),
             heuristic=lambda s: 0.0,
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == 2.0
         assert result[1] == ["A", "B", "D"]
 
@@ -477,7 +477,7 @@ class TestDfbnbOracle:
             0, is_goal, legal, _coin_apply,
             key=lambda amt: amt,
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == dijkstra_cost
 
     def test_dag_matches_dijkstra(self):
@@ -497,7 +497,7 @@ class TestDfbnbOracle:
             _graph_legal(dag), _graph_apply,
             move_cost=_graph_cost(dag),
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == dijkstra_cost
 
 
@@ -511,7 +511,7 @@ class TestDfbnbKnownSolutions:
             move_cost=_coin_move_cost,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == 6
 
     def test_coin_change_30(self):
@@ -522,7 +522,7 @@ class TestDfbnbKnownSolutions:
             move_cost=_coin_move_cost,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == 2
 
     def test_single_step(self):
@@ -533,7 +533,7 @@ class TestDfbnbKnownSolutions:
             move_cost=lambda s, m: 3.0,
             heuristic=lambda s: 0.0,
         )
-        assert status == "OK"
+        assert status == OK
         cost, states, moves = result
         assert cost == 3.0
         assert states == [0, 5]
@@ -550,7 +550,7 @@ class TestDfbnbEdgeCases:
             move_cost=lambda s, m: 1.0,
             heuristic=lambda s: 0.0,
         )
-        assert status == "NOSOLUTION"
+        assert status == NOSOLUTION
         assert result is None
 
     def test_start_is_goal(self):
@@ -561,7 +561,7 @@ class TestDfbnbEdgeCases:
             move_cost=lambda s, m: 1.0,
             heuristic=lambda s: 0.0,
         )
-        assert status == "OK"
+        assert status == OK
         cost, states, moves = result
         assert cost == 0
         assert states == [42]
@@ -577,7 +577,7 @@ class TestDfbnbEdgeCases:
             heuristic=lambda s: 0.0,
             time_budget_s=0.0,
         )
-        assert status == "TIME"
+        assert status == TIME
 
     def test_path_reconstruction(self):
         goal = 15
@@ -587,7 +587,7 @@ class TestDfbnbEdgeCases:
             move_cost=_coin_move_cost,
             heuristic=lambda amt: _coin_heuristic(amt, goal),
         )
-        assert status == "OK"
+        assert status == OK
         cost, states, moves = result
         assert len(states) == len(moves) + 1
         for i, mv in enumerate(moves):
@@ -603,7 +603,7 @@ class TestDfbnbEdgeCases:
             heuristic=lambda amt: _coin_heuristic(amt, goal),
             on_improvement=lambda r: improvements.append(r),
         )
-        assert status == "OK"
+        assert status == OK
         assert len(improvements) >= 1
         assert improvements[-1][0] == result[0]
 
@@ -617,7 +617,7 @@ class TestDfbnbWeighted:
             move_cost=_graph_cost(GRAPH_ABD),
             heuristic=lambda s: 0.0,
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == 2.0
         assert result[1] == ["A", "B", "D"]
 
@@ -701,8 +701,8 @@ class TestCrossAlgorithm:
             move_cost=_coin_move_cost, heuristic=heuristic,
         )
 
-        assert ida_status == "OK"
-        assert dfbnb_status == "OK"
+        assert ida_status == OK
+        assert dfbnb_status == OK
         assert astar_cost == dijkstra_cost == ida_result[0] == dfbnb_result[0]
 
 
@@ -774,7 +774,7 @@ class TestIdaStarTimeBudgetRealistic:
             time_budget_s=0.0,
         )
         # With instant timeout, either TIME (possibly with incumbent) or OK
-        assert status in ("TIME", "OK")
+        assert status in (TIME, OK)
 
 
 class TestDfbnbMultipleImprovements:
@@ -792,7 +792,7 @@ class TestDfbnbMultipleImprovements:
             heuristic=lambda s: 0.0,
             on_improvement=lambda r: improvements.append(r[0]),
         )
-        assert status == "OK"
+        assert status == OK
         assert result[0] == 2.0
         # If multiple improvements, costs should be strictly decreasing
         if len(improvements) > 1:

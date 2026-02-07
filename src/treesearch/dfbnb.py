@@ -2,6 +2,11 @@ from typing import Any, Callable, List, Optional, Tuple
 
 INF = float("inf")
 
+# Status constants (avoids silent bugs from typos in bare strings)
+OK = "OK"
+TIME = "TIME"
+NOSOLUTION = "NOSOLUTION"
+
 class _BudgetExhausted(Exception):
     """Internal signal — not caught by user code."""
 
@@ -36,6 +41,6 @@ def dfbnb(
 
     try:
         dfs(start_state, 0.0)
-        return ("OK" if best is not None else "NOSOLUTION", best)
+        return (OK if best is not None else NOSOLUTION, best)
     except _BudgetExhausted:
-        return ("TIME", best)
+        return (TIME, best)

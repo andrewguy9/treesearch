@@ -2,6 +2,12 @@ from typing import Callable, Iterable, Any, Optional, Tuple, List
 import time
 INF = float("inf")
 
+# Status constants (avoids silent bugs from typos in bare strings)
+OK = "OK"
+TIME = "TIME"
+NOSOLUTION = "NOSOLUTION"
+_FOUND = "FOUND"  # internal DFS sentinel
+
 class _BudgetExhausted(Exception):
     """Internal signal — not caught by user code."""
 
@@ -18,7 +24,7 @@ def ida_star(
 ) -> Tuple[str, Optional[Tuple[float, List[Any], List[Any]]]]:
     """
     Returns (status, result):
-      - status in {"OK","TIME","NOSOLUTION"}
+      - status in {OK, TIME, NOSOLUTION}
       - result is (total_cost, states, moves) if found
     Notes:
       - With admissible h, the first solution found (when bound reaches optimum) is optimal.
@@ -45,7 +51,7 @@ def ida_star(
             if best is None or g < best[0]:
                 best = cand
                 if on_improvement: on_improvement(cand)
-            return "FOUND"
+            return _FOUND
         if timed_out():
             raise _BudgetExhausted
 
@@ -55,8 +61,8 @@ def ida_star(
             path.append(child); moves.append(mv)
             t = dfs(child, g + move_cost(state, mv), bound)
             path.pop(); moves.pop()
-            if t == "FOUND":
-                return "FOUND"
+            if t == _FOUND:
+                return _FOUND
             if isinstance(t, (int, float)) and t < min_excess:
                 min_excess = t
         return min_excess
@@ -65,9 +71,9 @@ def ida_star(
         try:
             t = dfs(start_state, 0.0, bound)
         except _BudgetExhausted:
-            return ("TIME", best)
-        if t == "FOUND":
-            return ("OK", best)
+            return (TIME, best)
+        if t == _FOUND:
+            return (OK, best)
         if t == INF:
-            return ("NOSOLUTION", best)
+            return (NOSOLUTION, best)
         bound = t  # next threshold: minimum f that exceeded current bound

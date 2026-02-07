@@ -9,7 +9,7 @@ import pytest
 # Allow importing examples as modules
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir, "examples"))
 
-from treesearch import plain_minimax, negamax_alpha_beta, iterative_deepening, iterative_deepening_scored
+from treesearch import plain_minimax, negamax_alpha_beta, iterative_deepening, iterative_deepening_scored, EXACT, LOWERBOUND, UPPERBOUND
 from treesearch.alpha_beta import _softmax_select
 from nim import Nim, legal_moves_nim, apply_move_nim, is_terminal_nim, evaluate_nim, key_nim
 from tictactoe import (
@@ -372,7 +372,7 @@ def test_tt_contains_exact_entries():
         TTT((0,) * 9), 9, NEG_INF, INF, +1, key=key_ttt, transposition=tt, **TTT_KWARGS,
     )
     flags = {e.flag for e in tt.values()}
-    assert "EXACT" in flags
+    assert EXACT in flags
 
 
 def test_tt_contains_lowerbound_entries():
@@ -382,7 +382,7 @@ def test_tt_contains_lowerbound_entries():
         Nim(15), 15, NEG_INF, INF, +1, key=key_nim, transposition=tt, **NIM_KWARGS,
     )
     flags = {e.flag for e in tt.values()}
-    assert "LOWERBOUND" in flags, f"flags found: {flags}"
+    assert LOWERBOUND in flags, f"flags found: {flags}"
 
 
 def test_tt_contains_upperbound_entries():
@@ -393,7 +393,7 @@ def test_tt_contains_upperbound_entries():
         Nim(12), 12, -0.5, 0.5, +1, key=key_nim, transposition=tt, **NIM_KWARGS,
     )
     flags = {e.flag for e in tt.values()}
-    assert "UPPERBOUND" in flags, f"flags found: {flags}"
+    assert UPPERBOUND in flags, f"flags found: {flags}"
 
 
 def test_tt_shallow_entry_ignored_at_greater_depth():
@@ -402,7 +402,7 @@ def test_tt_shallow_entry_ignored_at_greater_depth():
     # Pre-populate TT with a wrong value at shallow depth
     tt = {}
     k = key_nim(Nim(5), +1)
-    tt[k] = TTEntry(depth=1, value=999.0, flag="EXACT", best_move=1)
+    tt[k] = TTEntry(depth=1, value=999.0, flag=EXACT, best_move=1)
 
     # Search at full depth should ignore the shallow entry and get correct result
     score, _ = negamax_alpha_beta(
