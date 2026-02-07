@@ -104,12 +104,12 @@ def negamax_alpha_beta(
             k = key(state, side_to_move)
             entry = transposition.get(k)
             if entry is not None and entry.depth >= depth:
-                if entry.flag == EXACT:
+                if entry.flag is EXACT:
                     st.tt_hits += 1
                     return entry.value, entry.best_move
-                elif entry.flag == LOWERBOUND:
+                elif entry.flag is LOWERBOUND:
                     alpha = max(alpha, entry.value)
-                elif entry.flag == UPPERBOUND:
+                elif entry.flag is UPPERBOUND:
                     beta = min(beta, entry.value)
                 if alpha >= beta:
                     st.tt_hits += 1
