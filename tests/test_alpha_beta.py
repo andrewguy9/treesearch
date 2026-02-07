@@ -9,7 +9,8 @@ import pytest
 # Allow importing examples as modules
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir, "examples"))
 
-from treesearch import plain_minimax, negamax_alpha_beta, iterative_deepening
+from treesearch import plain_minimax, negamax_alpha_beta, iterative_deepening, iterative_deepening_scored
+from treesearch.alpha_beta import _softmax_select
 from nim import Nim, legal_moves_nim, apply_move_nim, is_terminal_nim, evaluate_nim, key_nim
 from tictactoe import (
     TTT, legal_moves_ttt, apply_move_ttt, is_terminal_ttt,
@@ -252,6 +253,17 @@ def test_single_legal_move():
     assert mv == 1
 
 
+def test_forced_loss_returns_move():
+    """When all moves lose, best_move must still be a legal move (not None)."""
+    state = Nim(4)  # losing position: 4 % 4 == 0
+    score, mv = negamax_alpha_beta(
+        state, 20, NEG_INF, INF, +1, key=key_nim, **NIM_KWARGS,
+    )
+    assert score == NEG_INF
+    assert mv is not None, "best_move should not be None in a forced loss"
+    assert mv in list(legal_moves_nim(state, +1))
+
+
 def test_no_key_no_tt():
     """TT not populated when key is None."""
     tt = {}
@@ -451,3 +463,81 @@ def test_pvs_score_matches_full_window():
                           order_moves=lambda s, m, side: list(m),
                           **NIM_KWARGS)
         assert score == baseline, f"Nim({n}): PVS={score}, baseline={baseline}"
+
+
+# ===========================================================================
+# iterative_deepening_scored and softmax selection
+# ===========================================================================
+
+@pytest.mark.parametrize("n", [5, 8, 10, 13])
+def test_scored_temperature_zero_matches_id(n):
+    """With temperature=0, scored search returns the same best move and score as ID."""
+    state = Nim(n)
+    id_score, id_mv = iterative_deepening(
+        state, max_depth=n, side_to_move=+1, key=key_nim, **NIM_KWARGS,
+    )
+    sc_score, sc_mv, scored = iterative_deepening_scored(
+        state, max_depth=n, side_to_move=+1, key=key_nim,
+        temperature=0.0, **NIM_KWARGS,
+    )
+    assert sc_score == id_score, f"Nim({n}): ID={id_score}, scored={sc_score}"
+    assert sc_mv == id_mv, f"Nim({n}): ID move={id_mv}, scored move={sc_mv}"
+
+
+@pytest.mark.parametrize("n", [5, 8, 12])
+def test_scored_returns_all_moves(n):
+    """scored_moves list has one entry per legal move with finite scores (unless forced)."""
+    state = Nim(n)
+    _, _, scored = iterative_deepening_scored(
+        state, max_depth=n, side_to_move=+1, key=key_nim,
+        temperature=0.0, **NIM_KWARGS,
+    )
+    legal = list(legal_moves_nim(state, +1))
+    assert len(scored) == len(legal)
+    moves_returned = [mv for mv, _ in scored]
+    assert set(moves_returned) == set(legal)
+
+
+def test_scored_temperature_positive_samples():
+    """With temperature > 0 and fixed seeds, at least one sampled move differs from best."""
+    # Use TTT at shallow depth — scores are finite and close, so softmax can vary
+    state = TTT((0,) * 9)
+    selected = set()
+    for seed in range(50):
+        rng = random.Random(seed)
+        _, mv, _ = iterative_deepening_scored(
+            state, max_depth=2, side_to_move=+1, key=key_ttt,
+            temperature=50.0, rng=rng, **TTT_KWARGS,
+        )
+        selected.add(mv)
+    assert len(selected) > 1, f"All 50 seeds selected the same move: {selected}"
+
+
+def test_scored_respects_time_budget():
+    """With a tight time budget, function returns without running all depths."""
+    stats = {}
+    iterative_deepening_scored(
+        TTT((0,) * 9), max_depth=9, side_to_move=+1, key=key_ttt,
+        time_budget_s=0.001, stats=stats, temperature=0.0, **TTT_KWARGS,
+    )
+    assert 1 <= stats["depth"] < 9, f"depth={stats['depth']}, expected 1..8"
+
+
+def test_softmax_select_deterministic():
+    """_softmax_select with temperature=0 returns the highest-scored move."""
+    scored = [(1, 10.0), (2, 30.0), (3, 20.0)]
+    mv, sc = _softmax_select(scored, temperature=0)
+    assert mv == 2
+    assert sc == 30.0
+
+
+def test_softmax_select_distribution():
+    """With temperature=1.0, higher-scored moves are selected more often."""
+    scored = [(1, 0.0), (2, 5.0), (3, 10.0)]
+    counts = {1: 0, 2: 0, 3: 0}
+    rng = random.Random(42)
+    for _ in range(3000):
+        mv, _ = _softmax_select(scored, temperature=1.0, rng=rng)
+        counts[mv] += 1
+    # Move 3 (score 10) should be selected most, move 1 (score 0) least
+    assert counts[3] > counts[2] > counts[1], f"Unexpected distribution: {counts}"

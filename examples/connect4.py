@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Iterable, Tuple, Hashable, List, Optional, Dict, Any
 
-from treesearch import iterative_deepening
+from treesearch import iterative_deepening, iterative_deepening_scored
 
 # ======== Game model ========
 
@@ -161,7 +161,23 @@ def order_moves_c4(s: C4, moves: Iterable[int], side: int) -> Iterable[int]:
 
 # ======== Convenience wrappers & simulation ========
 
-def best_move_c4(state: C4, side_to_move: int, *, max_depth: int = 10, time_budget_s: float | None = 1.0, on_depth=None, stats=None) -> int:
+def best_move_c4(state: C4, side_to_move: int, *, max_depth: int = 10, time_budget_s: float | None = 1.0, on_depth=None, stats=None, temperature: float = 0.0, rng=None) -> int:
+    if temperature > 0:
+        _sc, mv, _scored = iterative_deepening_scored(
+            state, max_depth=max_depth, side_to_move=side_to_move,
+            legal_moves=legal_moves_c4,
+            apply_move=apply_move_c4,
+            is_terminal=is_terminal_c4,
+            evaluate=evaluate_c4,
+            key=key_c4,
+            order_moves=order_moves_c4,
+            time_budget_s=time_budget_s,
+            on_depth=on_depth,
+            stats=stats,
+            temperature=temperature,
+            rng=rng,
+        )
+        return mv
     score, mv = iterative_deepening(
         state, max_depth=max_depth, side_to_move=side_to_move,
         legal_moves=legal_moves_c4,
@@ -177,7 +193,6 @@ def best_move_c4(state: C4, side_to_move: int, *, max_depth: int = 10, time_budg
     if mv is None:
         if is_terminal_c4(state):
             raise ValueError("Terminal position; no legal moves.")
-        # Fallback: pick best among shallow legal moves
         lm = list(legal_moves_c4(state, side_to_move))
         if not lm:
             raise ValueError("No legal moves.")
@@ -271,8 +286,6 @@ def render_trace(trace: Dict[str, Any]) -> None:
 
     print("Final:", "X wins" if winner==1 else "O wins" if winner==-1 else "Draw")
 
-CPU_MOVE_TIME = 5.0
-
 def _print_stats(stats):
     import sys
     score = stats.get("score", 0)
@@ -286,28 +299,46 @@ def _print_stats(stats):
         f"  cutoffs={stats.get('cutoffs', 0)}"
         f"  {stats.get('elapsed', 0):.1f}s"
     )
-    sys.stdout.write("\r" + line)
+    scored_moves = stats.get("scored_moves")
+    if scored_moves:
+        parts = [f"{mv}:{sc:+.0f}" for mv, sc in scored_moves]
+        line += "  [" + " ".join(parts) + "]"
+    sys.stdout.write("\r\033[K" + line)
     sys.stdout.flush()
 
-def play_human_vs_ai():
+
+def play(player_x: str, player_o: str, *, max_depth: int, time_budget_s: float, temperature: float = 0.0):
     """
-    Console demo: you are O, AI is X (starts).
+    Play a Connect 4 game.
+
+    Each player is either "cpu" (AI) or a human name used in prompts.
     """
+    sym = {1: "X", -1: "O"}
+    players = {1: player_x, -1: player_o}
+
     s = start_c4()
-    side = 1  # X starts
+    side = 1  # X always starts
     print(s.pretty(), "\n")
+
     while not is_terminal_c4(s):
-        if side == 1:
-            mv = best_move_c4(s, side, time_budget_s=CPU_MOVE_TIME, max_depth=12,
-                              on_depth=_print_stats)
+        name = players[side]
+        if name == "cpu":
+            mv = best_move_c4(s, side, time_budget_s=time_budget_s,
+                              max_depth=max_depth, on_depth=_print_stats,
+                              temperature=temperature)
             print()  # newline to preserve final stats line
-            print(f"AI (X) drops in col {mv}")
+            print(f"CPU ({sym[side]}) drops in col {mv}")
         else:
             legal = [c for c in range(W) if len(s.cols[c]) < H]
-            print("Legal columns:", legal)
-            mv = int(input("Your move (O): "))
-            if mv not in legal:
-                print("Illegal; try again.\n"); continue
+            print(f"Legal columns: {legal}")
+            while True:
+                try:
+                    mv = int(input(f"{name} ({sym[side]}): "))
+                except (ValueError, EOFError):
+                    print("Enter a column number."); continue
+                if mv in legal:
+                    break
+                print("Illegal; try again.")
         s = apply_move_c4(s, mv, side)
         print(s.pretty(), "\n")
         side = -side
@@ -315,6 +346,32 @@ def play_human_vs_ai():
     w = _winner(s)
     print("Result:", "X wins" if w == 1 else "O wins" if w == -1 else "Draw")
 
+
 if __name__ == "__main__":
-    play_human_vs_ai()
-    # play_ai_vs_ai(n_games=1, time_budget_s=5.0, verbose=True)
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Connect 4 — two players, each 'cpu' or a human name.",
+        epilog="Examples:\n"
+               "  %(prog)s cpu cpu          # AI vs AI\n"
+               "  %(prog)s Alice cpu        # Alice (X) vs AI (O)\n"
+               "  %(prog)s cpu Bob          # AI (X) vs Bob (O)\n"
+               "  %(prog)s Alice Bob        # two humans\n",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("player_x", metavar="PLAYER_X",
+                        help="Player X (first move): a name or 'cpu'")
+    parser.add_argument("player_o", metavar="PLAYER_O",
+                        help="Player O: a name or 'cpu'")
+    parser.add_argument("-d", "--depth", type=int, default=12,
+                        help="Max search depth for CPU (default: 12)")
+    parser.add_argument("-t", "--time", type=float, default=5.0,
+                        help="Time budget in seconds per CPU move (default: 5.0)")
+    parser.add_argument("--temperature", type=float, default=0.0,
+                        help="Softmax temperature for CPU move selection "
+                             "(0 = deterministic, >0 = diverse; default: 0.0)")
+    args = parser.parse_args()
+
+    play(args.player_x, args.player_o,
+         max_depth=args.depth, time_budget_s=args.time,
+         temperature=args.temperature)

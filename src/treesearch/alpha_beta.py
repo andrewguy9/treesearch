@@ -1,4 +1,6 @@
 from __future__ import annotations
+import math
+import random
 from typing import Callable, Iterable, Hashable, Optional, Tuple, Any, Dict, List
 
 Score = float
@@ -29,6 +31,31 @@ class TTEntry:
         self.value = value
         self.flag = flag
         self.best_move = best_move
+
+def _softmax_select(scored_moves, temperature, rng=None):
+    """Given [(move, score), ...] and temperature, select a move.
+
+    temperature=0 is deterministic (highest score, first among ties).
+    temperature>0 uses numerically stable softmax sampling.
+    """
+    if not scored_moves:
+        raise ValueError("No moves to select from")
+    if temperature <= 0:
+        return max(scored_moves, key=lambda ms: ms[1])
+    max_s = max(s for _, s in scored_moves)
+    weights = [math.exp((s - max_s) / temperature) for _, s in scored_moves]
+    total = sum(weights)
+    probs = [w / total for w in weights]
+    if rng is None:
+        rng = random.Random()
+    r = rng.random()
+    cumulative = 0.0
+    for (mv, sc), p in zip(scored_moves, probs):
+        cumulative += p
+        if r <= cumulative:
+            return mv, sc
+    return scored_moves[-1]  # float rounding guard
+
 
 def negamax_alpha_beta(
     state: Any,
@@ -112,7 +139,7 @@ def negamax_alpha_beta(
                 else:
                     value, _ = _search(child, depth - 1, -beta, -alpha, -side_to_move)
                     value = -value
-            if value > best_value:
+            if value > best_value or best_move is None:
                 best_value, best_move = value, mv
             alpha = max(alpha, value)
             if alpha >= beta:
@@ -245,3 +272,89 @@ def iterative_deepening(
             break
 
     return best
+
+
+def iterative_deepening_scored(
+    state,
+    max_depth: int,
+    side_to_move: int,
+    *,
+    legal_moves,
+    apply_move,
+    is_terminal,
+    evaluate,
+    key=None,
+    order_moves=None,
+    time_budget_s: float | None = None,
+    on_depth: Optional[Callable[[Dict[str, Any]], None]] = None,
+    stats: Optional[Dict[str, Any]] = None,
+    temperature: float = 0.0,
+    rng: random.Random | None = None,
+) -> Tuple[Score, Any, List[Tuple[Any, Score]]]:
+    """
+    Iterative-deepening search that scores **every** root move at each depth.
+
+    Unlike ``iterative_deepening`` (which prunes between root moves via
+    alpha-beta), this function calls ``negamax_alpha_beta`` once per root
+    move with a full ``(-inf, +inf)`` window, giving exact scores for all
+    legal moves.
+
+    After the deepest completed iteration:
+
+    - ``temperature == 0``: deterministic — returns the highest-scored move.
+    - ``temperature > 0``: softmax sampling — higher-scored moves are more
+      likely, with ``temperature`` controlling diversity.
+
+    Returns ``(selected_score, selected_move, scored_moves)`` where
+    ``scored_moves`` is the list of ``(move, score)`` from the last
+    completed depth.
+    """
+    import time
+    if max_depth < 1:
+        raise ValueError(f"max_depth must be >= 1, got {max_depth}")
+    if stats is None:
+        stats = {}
+    start = time.time()
+    tt = {}
+    st = SearchStats()
+
+    moves = list(legal_moves(state, side_to_move))
+    if not moves:
+        raise ValueError("No legal moves")
+
+    scored: List[Tuple[Any, Score]] = [(mv, 0.0) for mv in moves]
+
+    for d in range(1, max_depth + 1):
+        depth_scored: List[Tuple[Any, Score]] = []
+        for mv in moves:
+            child = apply_move(state, mv, side_to_move)
+            score, _ = negamax_alpha_beta(
+                child, d - 1, _NEG_INF, _POS_INF, -side_to_move,
+                legal_moves=legal_moves,
+                apply_move=apply_move,
+                is_terminal=is_terminal,
+                evaluate=evaluate,
+                key=key,
+                order_moves=order_moves,
+                transposition=tt,
+                stats=st,
+            )
+            depth_scored.append((mv, -score))
+
+        scored = depth_scored
+
+        best_mv, best_sc = max(scored, key=lambda x: x[1])
+        st.to_dict(stats)
+        stats["depth"] = d
+        stats["score"] = best_sc
+        stats["best_move"] = best_mv
+        stats["scored_moves"] = list(scored)
+        stats["elapsed"] = time.time() - start
+        stats["tt_size"] = len(tt)
+        if on_depth is not None:
+            on_depth(stats)
+        if time_budget_s is not None and (time.time() - start) > time_budget_s:
+            break
+
+    sel_mv, sel_sc = _softmax_select(scored, temperature, rng)
+    return sel_sc, sel_mv, scored
