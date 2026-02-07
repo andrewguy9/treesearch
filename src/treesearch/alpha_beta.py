@@ -181,6 +181,8 @@ def iterative_deepening(
     hundreds-of-points range; tune to your evaluation scale.
     """
     import time
+    if max_depth < 1:
+        raise ValueError(f"max_depth must be >= 1, got {max_depth}")
     if stats is None:
         stats = {}
     start = time.time()
@@ -242,18 +244,4 @@ def iterative_deepening(
         if time_budget_s is not None and (time.time() - start) > time_budget_s:
             break
 
-    if best is None:
-        # Extremely tight budget edge case: at least do depth=1 once.
-        best = negamax_alpha_beta(
-            state, 1, _NEG_INF, _POS_INF, side_to_move,
-            legal_moves=legal_moves,
-            apply_move=apply_move,
-            is_terminal=is_terminal,
-            evaluate=evaluate,
-            key=key,
-            order_moves=order_moves,
-            transposition=tt,
-            stats=st,
-        )
-        st.to_dict(stats)
     return best

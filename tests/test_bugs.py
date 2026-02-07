@@ -89,7 +89,6 @@ class TestBug3MutableListInFrozenDataclass:
 
 class TestBug4DeadFallbackCode:
 
-    @pytest.mark.xfail(reason="Bug #4: max_depth=0 hits dead fallback instead of raising ValueError")
     def test_max_depth_zero_raises(self):
         """max_depth=0 should raise ValueError, not silently fall through to
         the dead-code fallback that does a depth=1 search."""
