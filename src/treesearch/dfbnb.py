@@ -1,11 +1,9 @@
+import time
 from typing import Any, Callable, List, Optional, Tuple
 
-INF = float("inf")
+from treesearch._status import OK, TIME, NOSOLUTION
 
-# Status constants (avoids silent bugs from typos in bare strings)
-OK = "OK"
-TIME = "TIME"
-NOSOLUTION = "NOSOLUTION"
+INF = float("inf")
 
 class _BudgetExhausted(Exception):
     """Internal signal — not caught by user code."""
@@ -51,11 +49,11 @@ def dfbnb(
     closed set.  On graphs with cycles this means it may loop forever.
     Use it on DAGs or trees, or ensure *legal_moves* prevents revisiting.
     """
-    import time
     start_time = time.time()
     best_cost = INF
     best = None
-    path=[start_state]; moves: List[Any]=[]
+    path = [start_state]
+    moves: List[Any] = []
 
     def dfs(state, g):
         nonlocal best_cost, best

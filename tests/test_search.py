@@ -247,6 +247,22 @@ class TestAstarEdgeCases:
         assert status == LIMIT
         assert result is None
 
+    def test_max_expansions_exact_count(self):
+        """max_expansions=N expands exactly N nodes (not N+1)."""
+        expansion_count = [0]
+
+        def counting_legal(s):
+            expansion_count[0] += 1
+            return [1] if s < 1000 else []
+
+        for n in (1, 3, 5, 10):
+            expansion_count[0] = 0
+            astar(0, lambda s: s == 1000, counting_legal, lambda s, m: s + m,
+                  max_expansions=n)
+            assert expansion_count[0] == n, (
+                f"max_expansions={n}: expanded {expansion_count[0]} nodes"
+            )
+
     def test_start_is_goal(self):
         status, result = astar(
             "done", lambda s: s == "done",

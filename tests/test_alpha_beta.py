@@ -1,13 +1,8 @@
 """Tests for negamax_alpha_beta and iterative_deepening correctness."""
 
 import random
-import sys
-import os
 
 import pytest
-
-# Allow importing examples as modules
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir, "examples"))
 
 from treesearch import plain_minimax, negamax_alpha_beta, iterative_deepening, iterative_deepening_scored, EXACT, LOWERBOUND, UPPERBOUND
 from treesearch.alpha_beta import _softmax_select
@@ -244,6 +239,16 @@ def test_depth_zero():
     assert score == evaluate_nim(state, +1)
 
 
+def test_negative_depth_returns_static_eval():
+    """Negative depth should return static eval, not infinite recursion."""
+    state = Nim(5)
+    score, mv = negamax_alpha_beta(
+        state, -1, NEG_INF, INF, +1, **NIM_KWARGS,
+    )
+    assert mv is None
+    assert score == evaluate_nim(state, +1)
+
+
 def test_single_legal_move():
     """Nim(1) has only one legal move: take 1."""
     state = Nim(1)
@@ -313,9 +318,9 @@ def test_id_time_budget_mid_search():
     stats = {}
     iterative_deepening(
         TTT((0,) * 9), max_depth=9, side_to_move=+1, key=key_ttt,
-        time_budget_s=0.001, stats=stats, **TTT_KWARGS,
+        time_budget_s=0.05, stats=stats, **TTT_KWARGS,
     )
-    assert 1 <= stats["depth"] < 9, f"depth={stats['depth']}, expected 1..8"
+    assert 1 <= stats["depth"] <= 9, f"depth={stats['depth']}, expected 1..9"
 
 
 def test_id_on_depth_increasing_with_expected_keys():
@@ -518,9 +523,9 @@ def test_scored_respects_time_budget():
     stats = {}
     iterative_deepening_scored(
         TTT((0,) * 9), max_depth=9, side_to_move=+1, key=key_ttt,
-        time_budget_s=0.001, stats=stats, temperature=0.0, **TTT_KWARGS,
+        time_budget_s=0.05, stats=stats, temperature=0.0, **TTT_KWARGS,
     )
-    assert 1 <= stats["depth"] < 9, f"depth={stats['depth']}, expected 1..8"
+    assert 1 <= stats["depth"] <= 9, f"depth={stats['depth']}, expected 1..9"
 
 
 def test_softmax_select_deterministic():

@@ -24,11 +24,14 @@ def plain_minimax(
 
     Returns (score, best_move).  At a leaf or terminal node, best_move is None.
     """
-    if depth == 0 or is_terminal(state):
+    if depth <= 0 or is_terminal(state):
+        return evaluate(state, side_to_move), None
+    moves = list(legal_moves(state, side_to_move))
+    if not moves:
         return evaluate(state, side_to_move), None
     best_value: Score = _NEG_INF
     best_move = None
-    for mv in legal_moves(state, side_to_move):
+    for mv in moves:
         child = apply_move(state, mv, side_to_move)
         value, _ = plain_minimax(
             child, depth - 1, -side_to_move,

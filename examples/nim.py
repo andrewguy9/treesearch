@@ -1,7 +1,7 @@
 """Nim — take 1-3 stones; whoever takes the last stone wins.
 
 Demonstrates ``negamax_alpha_beta`` and ``iterative_deepening`` on a
-fully solved combinatorial game (positions with n % 4 == 1 are losing
+fully solved combinatorial game (positions with n % 4 == 0 are losing
 for the player to move).
 
 Usage::
@@ -30,8 +30,8 @@ def evaluate_nim(s: Nim, side: int) -> float:
     # If terminal, the *previous* side took the last stone and won.
     if is_terminal_nim(s):
         return float("-inf")  # No moves left: current side loses
-    # Simple heuristic: positions that are 1 mod 4 are losing with perfect play.
-    return 1.0 if (s.stones % 4) != 1 else -1.0
+    # Simple heuristic: positions that are 0 mod 4 are losing with perfect play.
+    return -1.0 if (s.stones % 4) == 0 else 1.0
 
 def key_nim(s: Nim, side: int):
     return (s.stones, side)

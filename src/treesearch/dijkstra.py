@@ -2,9 +2,7 @@
 
 import heapq
 
-# Status constants (shared with astar, ida_star, dfbnb)
-OK = "OK"
-NOSOLUTION = "NOSOLUTION"
+from treesearch._status import OK, NOSOLUTION
 
 
 def dijkstra(start_state, is_goal, legal_moves, apply_move, *,

@@ -1,17 +1,10 @@
-"""Demonstrations of known bugs documented in BUGS.md.
-
-Each test is marked with xfail (the bug exists today) so the suite stays
-green.  When a bug is fixed, its xfail will start passing and pytest will
-report it as XPASS — remove the marker at that point.
-"""
+"""Regression tests for previously discovered bugs."""
 
 import sys
 import os
 import subprocess
 
 import pytest
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir, "examples"))
 
 from treesearch import astar, ida_star, dfbnb, iterative_deepening
 from treesearch.alpha_beta import TTEntry

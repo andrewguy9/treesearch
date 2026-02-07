@@ -1,10 +1,6 @@
 """Standalone tests for plain_minimax correctness."""
 
-import sys
-import os
 import pytest
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir, "examples"))
 
 from treesearch import plain_minimax
 from nim import Nim, legal_moves_nim, apply_move_nim, is_terminal_nim, evaluate_nim
@@ -86,7 +82,7 @@ class TestTerminalAndLeaf:
         assert isinstance(score, float)
 
     def test_no_legal_moves_at_nonterminal(self):
-        """If legal_moves returns nothing at a non-terminal, returns -inf (no moves = loss)."""
+        """If legal_moves returns nothing at a non-terminal, returns evaluate() (matching negamax_alpha_beta)."""
         score, move = plain_minimax(
             "stuck", 5, +1,
             legal_moves=lambda s, side: [],
@@ -94,8 +90,7 @@ class TestTerminalAndLeaf:
             is_terminal=lambda s: False,
             evaluate=lambda s, side: 42.0,
         )
-        # best_value never updated from -inf since the loop body never runs
-        assert score == float("-inf")
+        assert score == 42.0
         assert move is None
 
 

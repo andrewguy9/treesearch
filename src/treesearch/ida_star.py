@@ -1,11 +1,9 @@
 from typing import Callable, Iterable, Any, Optional, Tuple, List
 import time
-INF = float("inf")
 
-# Status constants (avoids silent bugs from typos in bare strings)
-OK = "OK"
-TIME = "TIME"
-NOSOLUTION = "NOSOLUTION"
+from treesearch._status import OK, TIME, NOSOLUTION
+
+INF = float("inf")
 _FOUND = "FOUND"  # internal DFS sentinel
 
 class _BudgetExhausted(Exception):
@@ -56,6 +54,10 @@ def ida_star(
     With an admissible heuristic the first solution found at each
     threshold is optimal, so the final incumbent is always optimal when
     ``status == OK``.
+
+    Like ``dfbnb``, IDA* is a **tree search** — it does not maintain a
+    closed set.  On graphs with cycles it may loop forever.  Use it on
+    DAGs or trees, or ensure *legal_moves* prevents revisiting.
     """
     start_time = time.time()
     bound = heuristic(start_state)

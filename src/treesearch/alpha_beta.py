@@ -45,6 +45,8 @@ def _softmax_select(scored_moves, temperature, rng=None):
     """
     if not scored_moves:
         raise ValueError("No moves to select from")
+    if temperature < 0:
+        raise ValueError(f"temperature must be >= 0, got {temperature}")
     if temperature <= 0:
         return max(scored_moves, key=lambda ms: ms[1])
     max_s = max(s for _, s in scored_moves)
@@ -120,8 +122,7 @@ def negamax_alpha_beta(
         *best_move* is ``None`` at leaf / terminal nodes.
     """
     use_tt = transposition is not None and key is not None
-    if order_moves is None:
-        order_moves = lambda s, m, side: m
+    has_order_moves = order_moves is not None
 
     # Use slotted stats object on the hot path; bridge to caller dict after.
     st = stats if isinstance(stats, SearchStats) else SearchStats()
@@ -144,16 +145,17 @@ def negamax_alpha_beta(
                     st.tt_hits += 1
                     return entry.value, entry.best_move
 
-        if depth == 0 or is_terminal(state):
+        if depth <= 0 or is_terminal(state):
             return evaluate(state, side_to_move), None
 
         moves = list(legal_moves(state, side_to_move))
         if not moves:
             return evaluate(state, side_to_move), None
-        moves = list(order_moves(state, moves, side_to_move))
+        if has_order_moves:
+            moves = list(order_moves(state, moves, side_to_move))
 
         best_value, best_move = _NEG_INF, None
-        a0 = alpha
+        original_alpha = alpha
         for i, mv in enumerate(moves):
             child = apply_move(state, mv, side_to_move)
             if i == 0:
@@ -182,7 +184,7 @@ def negamax_alpha_beta(
 
         if use_tt:
             flag = EXACT
-            if best_value <= a0:
+            if best_value <= original_alpha:
                 flag = UPPERBOUND
             elif best_value >= beta:
                 flag = LOWERBOUND

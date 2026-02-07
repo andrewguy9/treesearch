@@ -1,10 +1,7 @@
 from typing import Callable, Iterable, Hashable, Any, Optional, Tuple, List, Dict
 import heapq
 
-# Status constants (shared with ida_star and dfbnb)
-OK = "OK"
-NOSOLUTION = "NOSOLUTION"
-LIMIT = "LIMIT"
+from treesearch._status import OK, NOSOLUTION, LIMIT
 
 def astar(
     start_state: Any,
@@ -84,8 +81,6 @@ def astar(
             return (OK, (g_score[k], states, moves))
 
         expanded += 1
-        if max_expansions is not None and expanded > max_expansions:
-            return (LIMIT, None)
 
         for mv in legal_moves(state):
             child = apply_move(state, mv)
@@ -96,5 +91,8 @@ def astar(
                 parent[ck] = (k, state, mv)
                 counter += 1
                 heapq.heappush(openh, (ng + heuristic(child), ng, counter, child))
+
+        if max_expansions is not None and expanded >= max_expansions:
+            return (LIMIT, None)
 
     return (NOSOLUTION, None)
