@@ -1,0 +1,57 @@
+"""Brute-force Dijkstra (uniform-cost search) — correctness oracle for A*."""
+
+import heapq
+
+
+def dijkstra(start_state, is_goal, legal_moves, apply_move, *,
+                   move_cost=lambda s, m: 1.0, key=None):
+    """
+    Uniform-cost search with no heuristic.
+
+    Same interface as ``astar`` minus *heuristic* and *max_expansions*.
+    Returns ``(total_cost, states, moves)``.
+    Raises ``ValueError`` if no solution exists.
+    """
+    if key is None:
+        key = lambda s: s
+
+    # (g, tiebreak_counter, state)
+    heap = []
+    g_score = {}
+    parent = {}  # child_key -> (parent_key, parent_state, move)
+
+    start_k = key(start_state)
+    g_score[start_k] = 0.0
+    counter = 0
+    heapq.heappush(heap, (0.0, counter, start_state))
+
+    while heap:
+        g, _, state = heapq.heappop(heap)
+        k = key(state)
+
+        if g > g_score.get(k, float("inf")):
+            continue  # stale entry
+
+        if is_goal(state):
+            states, moves = [state], []
+            cur = k
+            while cur in parent:
+                pk, pstate, mv = parent[cur]
+                states.append(pstate)
+                moves.append(mv)
+                cur = pk
+            states.reverse()
+            moves.reverse()
+            return g_score[k], states, moves
+
+        for mv in legal_moves(state):
+            child = apply_move(state, mv)
+            ck = key(child)
+            ng = g_score[k] + move_cost(state, mv)
+            if ng < g_score.get(ck, float("inf")):
+                g_score[ck] = ng
+                parent[ck] = (k, state, mv)
+                counter += 1
+                heapq.heappush(heap, (ng, counter, child))
+
+    raise ValueError("No solution")

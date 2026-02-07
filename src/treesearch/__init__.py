@@ -9,6 +9,7 @@ Algorithms
 - astar : A* graph search
 - ida_star : Iterative-deepening A*
 - dfbnb : Depth-first branch-and-bound
+- dijkstra : Brute-force uniform-cost search (correctness oracle for A*)
 """
 
 __version__ = "0.1.0"
@@ -18,6 +19,7 @@ from treesearch.alpha_beta import negamax_alpha_beta, iterative_deepening, TTEnt
 from treesearch.astar import astar
 from treesearch.ida_star import ida_star
 from treesearch.dfbnb import dfbnb
+from treesearch.dijkstra import dijkstra
 
 __all__ = [
     "plain_minimax",
@@ -28,4 +30,5 @@ __all__ = [
     "astar",
     "ida_star",
     "dfbnb",
+    "dijkstra",
 ]

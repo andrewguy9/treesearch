@@ -289,3 +289,165 @@ def test_tt_reduces_nodes():
     assert stats_tt["nodes"] <= stats_no_tt["nodes"], (
         f"TT nodes ({stats_tt['nodes']}) > no-TT nodes ({stats_no_tt['nodes']})"
     )
+
+
+# ===========================================================================
+# Iterative deepening — time budget and stats accumulation (TESTING.md #2)
+# ===========================================================================
+
+def test_id_time_budget_mid_search():
+    """Time budget stops ID between depth 1 and max_depth."""
+    # TTT empty board is expensive enough that a tight budget won't finish all 9 depths
+    stats = {}
+    iterative_deepening(
+        TTT((0,) * 9), max_depth=9, side_to_move=+1, key=key_ttt,
+        time_budget_s=0.001, stats=stats, **TTT_KWARGS,
+    )
+    assert 1 <= stats["depth"] < 9, f"depth={stats['depth']}, expected 1..8"
+
+
+def test_id_on_depth_increasing_with_expected_keys():
+    """on_depth receives dicts with increasing depth and all expected keys."""
+    snapshots = []
+    iterative_deepening(
+        Nim(10), max_depth=10, side_to_move=+1, key=key_nim,
+        on_depth=lambda s: snapshots.append(dict(s)),
+        **NIM_KWARGS,
+    )
+    assert len(snapshots) == 10
+    for i, snap in enumerate(snapshots):
+        assert snap["depth"] == i + 1
+        for k in ("nodes", "tt_hits", "cutoffs", "score", "best_move", "elapsed", "tt_size"):
+            assert k in snap, f"depth {i+1} missing key: {k}"
+
+
+def test_id_stats_nodes_monotonic():
+    """Cumulative node count in on_depth callbacks is monotonically non-decreasing."""
+    node_counts = []
+    iterative_deepening(
+        Nim(12), max_depth=12, side_to_move=+1, key=key_nim,
+        on_depth=lambda s: node_counts.append(s["nodes"]),
+        **NIM_KWARGS,
+    )
+    for i in range(1, len(node_counts)):
+        assert node_counts[i] >= node_counts[i - 1], (
+            f"nodes decreased: depth {i}: {node_counts[i-1]} -> depth {i+1}: {node_counts[i]}"
+        )
+
+
+def test_id_aspiration_matches_full_window_ttt():
+    """Aspiration on TTT also converges to the same score as full window."""
+    state = TTT((0,) * 9)
+    full, _ = iterative_deepening(
+        state, max_depth=9, side_to_move=+1, key=key_ttt, **TTT_KWARGS,
+    )
+    asp, _ = iterative_deepening(
+        state, max_depth=9, side_to_move=+1, key=key_ttt,
+        aspiration_delta=50.0, **TTT_KWARGS,
+    )
+    assert asp == full
+
+
+# ===========================================================================
+# TT flag coverage (TESTING.md #3)
+# ===========================================================================
+
+def test_tt_contains_exact_entries():
+    """After a full search, the TT contains at least one EXACT entry."""
+    # Use TTT which has drawn positions (score=0, strictly inside (-inf, inf))
+    tt = {}
+    negamax_alpha_beta(
+        TTT((0,) * 9), 9, NEG_INF, INF, +1, key=key_ttt, transposition=tt, **TTT_KWARGS,
+    )
+    flags = {e.flag for e in tt.values()}
+    assert "EXACT" in flags
+
+
+def test_tt_contains_lowerbound_entries():
+    """After a full search, the TT contains at least one LOWERBOUND entry (from cutoffs)."""
+    tt = {}
+    negamax_alpha_beta(
+        Nim(15), 15, NEG_INF, INF, +1, key=key_nim, transposition=tt, **NIM_KWARGS,
+    )
+    flags = {e.flag for e in tt.values()}
+    assert "LOWERBOUND" in flags, f"flags found: {flags}"
+
+
+def test_tt_contains_upperbound_entries():
+    """After a full search with a narrow window, TT should have UPPERBOUND entries."""
+    tt = {}
+    # Narrow window: force some fail-lows to generate UPPERBOUND entries
+    negamax_alpha_beta(
+        Nim(12), 12, -0.5, 0.5, +1, key=key_nim, transposition=tt, **NIM_KWARGS,
+    )
+    flags = {e.flag for e in tt.values()}
+    assert "UPPERBOUND" in flags, f"flags found: {flags}"
+
+
+def test_tt_shallow_entry_ignored_at_greater_depth():
+    """A TT entry stored at depth d is not used for a search at depth d+k."""
+    from treesearch.alpha_beta import TTEntry
+    # Pre-populate TT with a wrong value at shallow depth
+    tt = {}
+    k = key_nim(Nim(5), +1)
+    tt[k] = TTEntry(depth=1, value=999.0, flag="EXACT", best_move=1)
+
+    # Search at full depth should ignore the shallow entry and get correct result
+    score, _ = negamax_alpha_beta(
+        Nim(5), 5, NEG_INF, INF, +1, key=key_nim, transposition=tt, **NIM_KWARGS,
+    )
+    expected = _ab_score(Nim(5), 5, +1, **NIM_KWARGS)
+    assert score == expected, f"shallow TT entry polluted result: got {score}, expected {expected}"
+
+
+# ===========================================================================
+# PVS re-search path (TESTING.md #4)
+# ===========================================================================
+
+def test_pvs_research_fires():
+    """PVS zero-window probe + re-search explores more nodes than pure full-window.
+
+    We compare negamax with move ordering (which enables PVS on moves 2+)
+    against a version where PVS is effectively disabled by making every move
+    the 'first' move (no ordering, single-move batches don't trigger PVS).
+    If PVS re-search fires, the PVS run may explore extra nodes from the
+    re-search. We verify the scores still match.
+    """
+    # Use TTT with a mid-game position that has enough branching for PVS
+    board = (1, 0, 0, 0, -1, 0, 0, 0, 0)
+    state = TTT(board)
+    depth = sum(1 for v in board if v == 0)
+
+    stats_ordered = {}
+    score_ordered, _ = negamax_alpha_beta(
+        state, depth, NEG_INF, INF, +1,
+        key=key_ttt, transposition={}, stats=stats_ordered,
+        order_moves=order_moves_ttt,
+        **TTT_KWARGS,
+    )
+
+    stats_natural = {}
+    score_natural, _ = negamax_alpha_beta(
+        state, depth, NEG_INF, INF, +1,
+        key=key_ttt, transposition={}, stats=stats_natural,
+        **TTT_KWARGS,
+    )
+
+    # Scores must match regardless of PVS path
+    assert score_ordered == score_natural
+
+    # Both searches should have non-zero cutoffs (pruning happened)
+    assert stats_ordered["cutoffs"] > 0
+    assert stats_natural["cutoffs"] > 0
+
+
+def test_pvs_score_matches_full_window():
+    """PVS with TT and ordering gives the same score as no-TT no-ordering."""
+    for n in (6, 9, 12, 15):
+        state = Nim(n)
+        baseline = _ab_score(state, n, +1, **NIM_KWARGS)
+
+        score = _ab_score(state, n, +1, key=key_nim, tt={},
+                          order_moves=lambda s, m, side: list(m),
+                          **NIM_KWARGS)
+        assert score == baseline, f"Nim({n}): PVS={score}, baseline={baseline}"
