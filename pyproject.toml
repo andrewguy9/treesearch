@@ -27,6 +27,7 @@ classifiers = [
 
 [project.optional-dependencies]
 test = ["pytest"]
+dev = ["pytest", "build", "twine"]
 
 [project.urls]
 Homepage = "https://github.com/andrewthomson/treesearch"
